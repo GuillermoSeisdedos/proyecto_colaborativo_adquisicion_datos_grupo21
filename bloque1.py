@@ -44,9 +44,6 @@ def exp_ini(df) -> None:
     print("\n=== ESTADÍSTICAS DESCRIPTIVAS ===")
     print(df.describe(include="all"))
 
-for df_nombre in df_creados.keys():
-    print(f"Exploración inicial de {df_nombre}")
-    exp_ini(df_creados[df_nombre])
 
 # 2
 
@@ -90,8 +87,71 @@ partidos["prorroga"] = hubo_prorroga.map({True: "SI", False: "NO"})
 partidos = partidos.set_index("index_partido")
 
 
+eventos = df_creados["Match register"].copy()
+eventos = eventos.rename(columns={"match_id": "index_partido", 
+                                  "minute": "minuto_evento",
+                                  "event_type": "tipo_evento",
+                                  "event_id": "index_evento"})
+teams_aux = df_creados["National teams"][["team_id", "team_name"]].drop_duplicates(subset="team_id")
+players_aux = df_creados["Squads players"][["player_id", "player_name"]].drop_duplicates(subset="player_id")
 
-eventos.index = df_creados["Match register"].index
-eventos.index.name = "index_evento"
+eventos = eventos.merge(teams_aux, on="team_id", how="left")
+eventos = eventos.merge(players_aux, on="player_id", how="left")
+eventos = eventos.rename(columns={"team_name": "seleccion_evento",
+                                  "player_name": "nombre_jugador"}) 
+eventos = eventos[["index_evento", "minuto_evento", "index_partido", "nombre_jugador", "tipo_evento", "seleccion_evento"]]
+eventos = eventos.set_index("index_evento")
 
-jugadores.index.name = "nombre_jugador"
+jugadores = df_creados["Player stats"].copy()
+jugadores = jugadores.rename(columns={"player_name": "nombre_jugador",
+                                      "position": "posicion",
+                                      "goals_conceded": "goles_concedidos",
+                                      "average_rating": "calificacion_media",
+                                      "saves": "paradas",
+                                      "yellow_cards": "tarjetas_amarillas",
+                                      "red_cards": "tarjetas_rojas",
+                                      "assists": "asistencias",
+                                      "shots": "tiros",
+                                      "matches_played": "partidos_jugados",
+                                      "minutes_played": "minutos_jugados",
+                                      "goals": "goles"})
+
+jugadores = jugadores.merge(teams_aux, on="team_id", how="left")
+jugadores_aux = df_creados["Squads players"][["player_name", "player_id", "club_team", "market_value_eur", "caps"]].drop_duplicates(subset="player_id")
+jugadores = jugadores.merge(jugadores_aux, on="player_id", how="left")
+jugadores = jugadores.rename(columns={"club_team": "club_jugador",
+                                      "market_value_eur": "valor_mercado",
+                                      "caps": "partidos_seleccion",
+                                      "team_name": "seleccion_nacional"})
+jugadores["nombre_jugador"] = jugadores["player_name"]
+
+jugadores = jugadores[[
+    "nombre_jugador",
+    "seleccion_nacional",
+    "club_jugador",
+    "partidos_seleccion",
+    "posicion",
+    "valor_mercado",
+    "partidos_jugados",
+    "minutos_jugados",
+    "goles",
+    "asistencias",
+    "tiros",
+    "tarjetas_amarillas",
+    "tarjetas_rojas",
+    "paradas",
+    "goles_concedidos",
+    "calificacion_media"
+]]
+jugadores = jugadores.set_index("nombre_jugador")
+
+
+if __name__ == "__main__":
+    exp_ini(partidos)
+    # exp_ini(eventos)
+    # exp_ini(jugadores)
+    #for df_nombre in df_creados.keys():
+    #   print(f"Exploración inicial de {df_nombre}")
+    #    exp_ini(df_creados[df_nombre])
+
+
