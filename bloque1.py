@@ -145,9 +145,36 @@ jugadores = jugadores[[
 ]]
 jugadores = jugadores.set_index("nombre_jugador")
 
+#4
 
-if __name__ == "__main__":
-    exp_ini(partidos)
+# De cara a la limpieza de datos, primero vamos a eliminar los duplicados de cada DataFrame
+# Empezamos con una exploración inicial de los duplicados exactos de cada DataFrame
+for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
+    print(f"\n=== {nombre} ===")
+    print(df[df.duplicated(keep=False)].sort_index())
+    print(df[df.isna().any(axis=1)].sort_index())
+
+# Vamos a eliminar los duplicados exactos de cada DataFrame
+partidos = partidos.drop_duplicates(keep="first")
+eventos = eventos.drop_duplicates(keep="first")
+jugadores = jugadores.drop_duplicates(keep="first") # Aunque hemos visto que no hay duplicados exactos
+
+eventos = eventos[eventos["minuto_evento"].between(0, 120)] # Limpieza de eventos con minutos fuera del rango 0-120, que son los imposibles en un partido, valores anómalos
+
+for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
+    conflictos = df[df.index.duplicated(keep=False)].sort_index()
+    print(f"\n=== {nombre}: índice repetido con datos distintos ({len(conflictos)} filas) ===")
+    print(conflictos)
+
+# Ahora vamos a lidiar con valores nulos
+for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
+    nulos = df[df.isna().any(axis=1)]
+    print(f"\n=== {nombre}: filas con algún nulo ({len(nulos)} filas) ===")
+    print(df.count())
+    print(nulos)
+
+#if __name__ == "__main__":
+    #exp_ini(partidos)
     # exp_ini(eventos)
     # exp_ini(jugadores)
     #for df_nombre in df_creados.keys():
