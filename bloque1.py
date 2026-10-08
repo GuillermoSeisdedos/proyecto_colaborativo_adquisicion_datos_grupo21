@@ -117,13 +117,13 @@ jugadores = jugadores.rename(columns={"player_name": "nombre_jugador",
                                       "goals": "goles"})
 
 jugadores = jugadores.merge(teams_aux, on="team_id", how="left")
-jugadores_aux = df_creados["Squads players"][["player_name", "player_id", "club_team", "market_value_eur", "caps"]].drop_duplicates(subset="player_id")
+jugadores_aux = df_creados["Squads players"][["player_id", "club_team", "market_value_eur", "caps"]].drop_duplicates(subset="player_id")
 jugadores = jugadores.merge(jugadores_aux, on="player_id", how="left")
 jugadores = jugadores.rename(columns={"club_team": "club_jugador",
                                       "market_value_eur": "valor_mercado",
                                       "caps": "partidos_seleccion",
                                       "team_name": "seleccion_nacional"})
-jugadores["nombre_jugador"] = jugadores["player_name"]
+#jugadores["nombre_jugador"] = jugadores["player_name"]
 
 jugadores = jugadores[[
     "nombre_jugador",
@@ -147,31 +147,56 @@ jugadores = jugadores.set_index("nombre_jugador")
 
 #4
 
-# De cara a la limpieza de datos, primero vamos a eliminar los duplicados de cada DataFrame
-# Empezamos con una exploración inicial de los duplicados exactos de cada DataFrame
-for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
-    print(f"\n=== {nombre} ===")
-    print(df[df.duplicated(keep=False)].sort_index())
-    print(df[df.isna().any(axis=1)].sort_index())
+# De cara a la limpieza de datos
+# Empezamos con una exploración inicial de los duplicados exactos y nulos de cada DataFrame
+# for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
+#     print(f"\n=== {nombre} ===")
+#     print(df[df.duplicated(keep=False)].sort_index())
+#     print(df[df.isna().any(axis=1)].sort_index())
 
+# Primero vamos a eliminar los duplicados de cada DataFrame
 # Vamos a eliminar los duplicados exactos de cada DataFrame
+
 partidos = partidos.drop_duplicates(keep="first")
 eventos = eventos.drop_duplicates(keep="first")
 jugadores = jugadores.drop_duplicates(keep="first") # Aunque hemos visto que no hay duplicados exactos
 
-eventos = eventos[eventos["minuto_evento"].between(0, 120)] # Limpieza de eventos con minutos fuera del rango 0-120, que son los imposibles en un partido, valores anómalos
-
-for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
-    conflictos = df[df.index.duplicated(keep=False)].sort_index()
-    print(f"\n=== {nombre}: índice repetido con datos distintos ({len(conflictos)} filas) ===")
-    print(conflictos)
 
 # Ahora vamos a lidiar con valores nulos
-for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
-    nulos = df[df.isna().any(axis=1)]
-    print(f"\n=== {nombre}: filas con algún nulo ({len(nulos)} filas) ===")
-    print(df.count())
-    print(nulos)
+
+# Limpiar eventos
+eventos = eventos[eventos["minuto_evento"].between(0, 120)] # Limpieza de eventos con minutos fuera del rango 0-120, que son los imposibles en un partido, valores anómalos
+eventos = eventos.dropna(subset=["index_partido", "minuto_evento", "tipo_evento"]) # Si un evento no tienen index ni ningún tipo de información lo consideramos nulo
+
+# Limpiar jugadores
+mask = jugadores["posicion"] != "GK"
+jugadores.loc[mask, ["goles_concedidos", "paradas"]] = 0
+# De cara a limpiar los valores "Nan" de jugadores de la siguientes secciones, asumimos que no existe información porque no han pasado y las cambiamos por 0
+columnas_jugadores = ["goles","asistencias","tiros","tarjetas_amarillas","tarjetas_rojas"]
+jugadores[columnas_jugadores] = (jugadores[columnas_jugadores].fillna(0))
+
+
+# Limpiar partidos
+partidos = partidos.dropna(subset=["fecha_partido", "seleccion_local", "seleccion_visitante"]) # Elimino si falta información esencial
+partidos = partidos[(partidos["marcador_local"] >= 0) & (partidos["marcador_visitante"] >= 0)] # Elimino si existe algún marcador negativo
+partidos["arbitro_partido"] = (partidos["arbitro_partido"].fillna("Desconocido")) # Hay un arbitro que sale como nulo así que lo cambiamos por "Desconocido"
+partidos[["penalty_local", "penalty_visitante"]] = (partidos[["penalty_local", "penalty_visitante"]].fillna(0)) # Para valores de penaltis como "Nan" asumimos también que es que no han tenido lugar y los cambiamos por 0
+
+
+# Hago una comprobación final
+for nombre, df in [
+    ("partidos", partidos),
+    ("eventos", eventos),
+    ("jugadores", jugadores)
+]:
+    print(f"\n=== {nombre.upper()} DESPUÉS DE LA LIMPIEZA ===")
+    print(f"Filas: {len(df)}")
+    print(f"Duplicados exactos: {df.duplicated().sum()}")
+    print("Valores nulos por columna:")
+    print(df.isna().sum())
+print("En jugadores, tenemos muchos valores nulos en valor_mercado y calificación_media, no podemos lidiar con ellos ya que seguramente la FIFA no disponga de esos datos, así que los dejamos sin tratar ya que realmente nos faltan")
+
+# 5
 
 #if __name__ == "__main__":
     #exp_ini(partidos)
