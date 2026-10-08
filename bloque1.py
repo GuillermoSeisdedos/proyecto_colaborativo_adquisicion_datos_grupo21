@@ -149,10 +149,10 @@ jugadores = jugadores.set_index("nombre_jugador")
 
 # De cara a la limpieza de datos
 # Empezamos con una exploración inicial de los duplicados exactos y nulos de cada DataFrame
-# for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
-#     print(f"\n=== {nombre} ===")
-#     print(df[df.duplicated(keep=False)].sort_index())
-#     print(df[df.isna().any(axis=1)].sort_index())
+for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
+    print(f"\n=== {nombre} ===")
+    print(df[df.duplicated(keep=False)].sort_index())
+    print(df[df.isna().any(axis=1)].sort_index())
 
 # Primero vamos a eliminar los duplicados de cada DataFrame
 # Vamos a eliminar los duplicados exactos de cada DataFrame
