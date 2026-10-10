@@ -260,15 +260,3 @@ print(f"Valores nulos de calificacion_media después de la imputación: {jugador
 # Imputación por interpolación para minuto_evento en eventos
 eventos["minuto_evento"] = (eventos.groupby("index_partido")["minuto_evento"].transform(lambda s: s.interpolate("linear").bfill()))
 print(f"Valores nulos de minuto_evento después de la imputación: {eventos["minuto_evento"].isna().sum()}") # Comprobación de correcta imputación
-
-if __name__ == "__main__":
-    exp_ini(partidos)
-    exp_ini(eventos)
-    exp_ini(jugadores)
-    for df_nombre in df_creados.keys():
-        print(f"Exploración inicial de {df_nombre}")
-        exp_ini(df_creados[df_nombre])
-    partidos.to_excel("partidosWC26.xlsx")
-    eventos.to_excel("eventosWC26.xlsx")
-    jugadores.to_excel("jugadoresWC2026.xlsx")
-   
