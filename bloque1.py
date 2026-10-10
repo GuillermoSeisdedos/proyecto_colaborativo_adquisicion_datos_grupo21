@@ -129,7 +129,6 @@ def punto_3_crear():
                                         "market_value_eur": "valor_mercado",
                                         "caps": "partidos_seleccion",
                                         "team_name": "seleccion_nacional"})
-    #jugadores["nombre_jugador"] = jugadores["player_name"]
 
     jugadores = jugadores[[
         "nombre_jugador",
@@ -152,11 +151,12 @@ def punto_3_crear():
     jugadores = jugadores.set_index("nombre_jugador")
     return (partidos, jugadores, eventos)
 
-#4
 
-# De cara a la limpieza de datos
-# Empezamos con una exploración inicial de los duplicados exactos y nulos de cada DataFrame
-def punto_4_limpiar(partidos, jugadores, eventos) -> tuple:
+def punto_4_5_6_7_limpiar(partidos, jugadores, eventos) -> tuple:
+    # 4
+
+    # De cara a la limpieza de datos
+    # Empezamos con una exploración inicial de los duplicados exactos y nulos de cada DataFrame
     for nombre, df in [("partidos", partidos), ("eventos", eventos), ("jugadores", jugadores)]:
         print(f"\n=== {nombre} ===")
         print(df[df.duplicated(keep=False)].sort_index())
@@ -216,7 +216,7 @@ def punto_4_limpiar(partidos, jugadores, eventos) -> tuple:
     print(eventos["tipo_evento"].dropna().unique())
     print("Vemos que todos están dentro de los posibles, así que no es necesario hacer una mayor limpieza")
 
-    #6
+    # 6
 
     # Actualmente, las fechas del partido son: año-mes-día hora:hora:hora
     expresion_regular = r"(\d{4})-(\d{2})-(\d{2})"
@@ -231,7 +231,7 @@ def punto_4_limpiar(partidos, jugadores, eventos) -> tuple:
             partidos.loc[indice, "fecha_partido"] = f"{dia}/{mes}/{año}"
     print(partidos["fecha_partido"]) # Gracias a la solución de la fecha, solucionamos un problema del apartado 3
 
-    #7
+    # 7
 
     # Valor de mercado, imputación por media, de jugadores de la misma selección
     media_seleccion = jugadores.groupby("seleccion_nacional")["valor_mercado"].transform("mean")
