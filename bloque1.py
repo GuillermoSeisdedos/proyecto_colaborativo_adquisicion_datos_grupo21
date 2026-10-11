@@ -21,7 +21,8 @@ df_creados = {"Match lineups": lineups,
               "Squads players": squads_players, 
               "World cup matches": matches, 
               "Tournament stages": tournament_stages, 
-              "World cup venues": venues}
+              "World cup venues": venues,
+              "Referees": referees}
 
 def exp_ini(df) -> None:
     """Realiza una exploración inicial de un DataFrame."""
