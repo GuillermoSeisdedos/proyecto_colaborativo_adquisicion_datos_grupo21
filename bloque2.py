@@ -230,3 +230,25 @@ datos_seleccion = eventos_partidos[
     (eventos_partidos["seleccion_visitante"] == seleccion_elegida)
 ].copy()
 
+
+# Clasificación cuando el evento pertenece a nuestra selección
+categorias_propias = {
+    "Goal": "Gol a favor",
+    "Assist": "Asistencia a favor",
+    "Yellow Card": "Amarilla propia (en contra)",
+    "Red Card": "Roja propia (en contra)",
+    "Penalty Shootout Goal": "Gol de tanda a favor",
+    "Penalty Shootout Miss": "Fallo propio en tanda (en contra)",
+    "VAR Review": "Revisión VAR (neutral)"
+}
+
+# Clasificación cuando el evento pertenece al rival
+categorias_rival = {
+    "Goal": "Gol en contra",
+    "Assist": "Asistencia del rival (en contra)",
+    "Yellow Card": "Amarilla al rival (a favor)",
+    "Red Card": "Roja al rival (a favor)",
+    "Penalty Shootout Goal": "Gol de tanda en contra",
+    "Penalty Shootout Miss": "Fallo rival en tanda (a favor)",
+    "VAR Review": "Revisión VAR (neutral)"
+}
