@@ -34,3 +34,84 @@ rondas = [
 ]
 
 st.title("Análisis del Mundial 2026")
+
+# 1. Eventos de un partido
+
+st.header("1. Eventos de un partido")
+
+partido_elegido = st.selectbox(
+    "Escoge un partido",
+    partidos["partido"].tolist()
+)
+
+eventos_partido = eventos_partidos[
+    eventos_partidos["partido"] == partido_elegido
+].copy()
+
+# Obtenemos las selecciones del partido
+datos_partido = partidos[
+    partidos["partido"] == partido_elegido
+]
+
+local = datos_partido["seleccion_local"].iloc[0]
+visitante = datos_partido["seleccion_visitante"].iloc[0]
+
+# Local hacia arriba y visitante hacia abajo
+eventos_partido["altura"] = eventos_partido["seleccion_evento"].map({
+    local: 1,
+    visitante: -1
+})
+
+colores = {
+    "Goal": "green",
+    "Assist": "blue",
+    "Yellow Card": "yellow",
+    "Red Card": "red",
+    "VAR Review": "pink",
+    "Penalty Shootout Goal": "purple",
+    "Penalty Shootout Miss": "orange"
+}
+
+figura = px.bar(
+    eventos_partido,
+    x="minuto_evento",
+    y="altura",
+    color="tipo_evento",
+    color_discrete_map=colores,
+    barmode="relative",
+    hover_data=[
+        "nombre_jugador",
+        "minuto_evento",
+        "seleccion_evento"
+    ],
+    title=partido_elegido,
+    labels={
+        "minuto_evento": "Minuto",
+        "altura": f"← {visitante} | {local} →",
+        "tipo_evento": "Tipo de evento"
+    }
+)
+
+# Barras estrechas para señalar cada evento
+figura.update_traces(width=0.8)
+
+# Ocultamos los números del eje vertical
+figura.update_yaxes(
+    showticklabels=False,
+    title_text=f"↓ {visitante} | {local} ↑"
+)
+
+# Señalamos el descanso y el minuto 90
+figura.add_vline(
+    x=45,
+    line_dash="dash",
+    annotation_text="Descanso"
+)
+
+figura.add_vline(
+    x=90,
+    line_dash="dash",
+    annotation_text="90'"
+)
+
+st.plotly_chart(figura)
