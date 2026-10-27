@@ -252,3 +252,55 @@ categorias_rival = {
     "Penalty Shootout Miss": "Fallo rival en tanda (a favor)",
     "VAR Review": "Revisión VAR (neutral)"
 }
+
+# Identificamos quién es el rival en cada fila
+datos_seleccion["rival"] = datos_seleccion["seleccion_local"]
+
+mascara_local = (
+    datos_seleccion["seleccion_local"] == seleccion_elegida
+)
+
+datos_seleccion.loc[mascara_local, "rival"] = (
+    datos_seleccion.loc[mascara_local, "seleccion_visitante"]
+)
+
+# Identificamos los eventos propios y los del rival
+mascara_propia = (
+    datos_seleccion["seleccion_evento"] == seleccion_elegida
+)
+
+mascara_rival = (
+    datos_seleccion["seleccion_evento"] == datos_seleccion["rival"]
+)
+
+datos_seleccion["categoria"] = "Sin clasificar"
+
+datos_seleccion.loc[mascara_propia, "categoria"] = (
+    datos_seleccion.loc[mascara_propia, "tipo_evento"]
+    .map(categorias_propias)
+)
+
+datos_seleccion.loc[mascara_rival, "categoria"] = (
+    datos_seleccion.loc[mascara_rival, "tipo_evento"]
+    .map(categorias_rival)
+)
+
+# El VAR es neutral, independientemente de la selección asociada
+datos_seleccion.loc[
+    datos_seleccion["tipo_evento"] == "VAR Review",
+    "categoria"
+] = "Revisión VAR (neutral)"
+
+datos_seleccion["categoria"] = (
+    datos_seleccion["categoria"].fillna("Sin clasificar")
+)
+
+# Contamos los eventos de cada categoría
+resumen = (
+    datos_seleccion.groupby("categoria")
+    .size()
+    .reset_index(name="cantidad")
+)
+
+resumen = resumen.sort_values("cantidad", ascending=False)
+
