@@ -323,3 +323,48 @@ else:
 
     st.write("Detalle de los eventos:")
     st.write(resumen)
+
+
+# Análisis 2 - Rendimiento de jugadores clave
+# Gráfico de dispersión "Valor mercado" vs "Calificación media"
+st.header("4. Valor Mercado vs Calificación Media")
+
+# Cogemos jugadores con min 180 minutos y valor mercado y calificación media
+datos_jug = jugadores[jugadores["minutos_jugados"] >= 180].copy()
+datos_jug = datos_jug.dropna(subset=["valor_mercado", "calificacion_media"])
+
+# Selector: por qué variable filtrar
+criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
+
+if criterio == "Selección":
+    sel = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
+    datos_jug = datos_jug[datos_jug["seleccion_nacional"] == sel]
+
+elif criterio == "Partidos jugados":
+    pmin, pmax = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
+    if pmin < pmax:
+        rango = st.slider("Partidos jugados", pmin, pmax, (pmin, pmax))
+        datos_jug = datos_jug[datos_jug["partidos_jugados"].between(*rango)]
+
+elif criterio == "Posición":
+    pos = st.selectbox("Posición", sorted(datos_jug["posicion"].unique()))
+    datos_jug = datos_jug[datos_jug["posicion"] == pos]
+
+if len(datos_jug) < 2:
+    st.write("No hay suficientes jugadores para los filtros seleccionados.")
+else:
+    fig = px.scatter(
+        datos_jug,
+        x="valor_mercado",
+        y="calificacion_media",
+        color="posicion",
+        hover_data=["nombre_jugador", "seleccion_nacional", "partidos_jugados", "minutos_jugados"],
+        title="Valor de mercado vs. calificación media",
+        labels={"valor_mercado": "Valor de mercado (€)",
+                "calificacion_media": "Calificación media"},
+    )
+    fig.update_xaxes(type="log")
+    st.plotly_chart(fig)
+
+    correlacion = datos_jug["valor_mercado"].corr(datos_jug["calificacion_media"])
+    st.write(f"Correlación (Pearson): {correlacion:.2f}")
