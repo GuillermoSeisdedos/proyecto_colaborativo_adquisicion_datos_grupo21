@@ -87,7 +87,16 @@ def punto_3_crear():
     referees_aux = referees[["referee_id", "name"]].drop_duplicates(subset="referee_id")
     arbitros_por_id = referees_aux.set_index("referee_id")["name"]
     partidos["arbitro_partido"] = matches["referee_id"].map(arbitros_por_id)
-
+    # Corregimos las fechas que contienen el nombre del mes
+    partidos["fecha_partido"] = partidos["fecha_partido"].replace({
+    "14 de junio de 2026": "14/06/2026",
+    "17 de junio de 2026": "17/06/2026",
+    "20 de junio de 2026": "20/06/2026",
+    "23 de junio de 2026": "23/06/2026",
+    "26 de junio de 2026": "26/06/2026",
+    "28 de junio de 2026": "28/06/2026",
+    "3 de julio de 2026": "03/07/2026",
+    "7 de julio de 2026": "07/07/2026"})
     partidos["fecha_partido"] = pd.to_datetime(partidos["fecha_partido"], errors="coerce",dayfirst=True,format="mixed")
     hubo_prorroga = matches["result_type"].isin(["Extra Time", "Penalties"])
     partidos["prorroga"] = hubo_prorroga.map({True: "SI", False: "NO"})
