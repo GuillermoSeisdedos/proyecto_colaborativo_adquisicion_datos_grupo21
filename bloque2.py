@@ -115,3 +115,99 @@ figura.add_vline(
 )
 
 st.plotly_chart(figura)
+
+
+# 2. Mapa de calor de eventos
+st.header("2. ¿En qué momentos ocurren más eventos?")
+
+# Selectores
+tipo_elegido = st.selectbox(
+    "Tipo de evento para el mapa de calor",
+    ["Todos", "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"]
+)
+
+ronda_elegida = st.selectbox(
+    "Ronda para el mapa de calor",
+    ["Todas"] + rondas
+)
+
+# Copiamos los datos para trabajar sin modificar el original
+datos_calor = eventos_partidos.copy()
+
+# Excluimos las tandas de penaltis: no forman parte del tiempo de juego
+datos_calor = datos_calor[
+    datos_calor["tipo_evento"].isin([
+        "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"
+    ])
+].copy()
+
+datos_calor = datos_calor[
+    datos_calor["minuto_evento"].between(0, 120)
+].copy()
+
+# Aplicamos los filtros
+if tipo_elegido != "Todos":
+    datos_calor = datos_calor[
+        datos_calor["tipo_evento"] == tipo_elegido
+    ].copy()
+
+if ronda_elegida != "Todas":
+    datos_calor = datos_calor[
+        datos_calor["ronda"] == ronda_elegida
+    ].copy()
+
+# Creamos intervalos de 15 minutos
+intervalos = [
+    "0-15", "15-30", "30-45", "45-60",
+    "60-75", "75-90", "90-105", "105-120"
+]
+
+datos_calor["intervalo"] = ""
+
+for inicio in range(0, 120, 15):
+    fin = inicio + 15
+
+    if inicio == 0:
+        mascara = datos_calor["minuto_evento"].between(0, fin)
+    else:
+        mascara = (
+            (datos_calor["minuto_evento"] > inicio) &
+            (datos_calor["minuto_evento"] <= fin)
+        )
+
+    datos_calor.loc[mascara, "intervalo"] = f"{inicio}-{fin}"
+
+# Contamos los eventos de cada tipo en cada intervalo
+resumen = datos_calor.groupby(
+    ["tipo_evento", "intervalo"]
+).size().reset_index(name="cantidad")
+
+# Organizamos los recuentos como una tabla
+tabla_calor = resumen.pivot(
+    index="tipo_evento",
+    columns="intervalo",
+    values="cantidad"
+)
+
+# Ordenamos las columnas y completamos con cero los huecos
+tabla_calor = tabla_calor.reindex(columns=intervalos)
+tabla_calor = tabla_calor.fillna(0)
+
+if datos_calor.empty:
+    st.write("No hay eventos para los filtros seleccionados.")
+
+else:
+    figura = px.imshow(
+        tabla_calor,
+        text_auto=True,
+        color_continuous_scale="Blues",
+        aspect="auto",
+        labels={
+            "x": "Minuto del partido",
+            "y": "Tipo de evento",
+            "color": "Número de eventos"
+        },
+        title="Distribución de eventos durante el partido"
+    )
+
+    st.plotly_chart(figura)
