@@ -304,3 +304,22 @@ resumen = (
 
 resumen = resumen.sort_values("cantidad", ascending=False)
 
+if datos_seleccion.empty:
+    st.write("No hay eventos para esta selección.")
+
+else:
+    figura = px.pie(
+        resumen,
+        names="categoria",
+        values="cantidad",
+        hole=0.4,
+        title=f"Eventos en los partidos de {seleccion_elegida}"
+    )
+
+    # Mostramos la cantidad y el porcentaje en cada sector
+    figura.update_traces(textinfo="value+percent")
+
+    st.plotly_chart(figura)
+
+    st.write("Detalle de los eventos:")
+    st.write(resumen)
