@@ -134,6 +134,7 @@ ronda_elegida = st.selectbox(
 # Copiamos los datos para trabajar sin modificar el original
 datos_calor = eventos_partidos.copy()
 
+
 # Excluimos las tandas de penaltis: no forman parte del tiempo de juego
 datos_calor = datos_calor[
     datos_calor["tipo_evento"].isin([
@@ -155,6 +156,7 @@ if ronda_elegida != "Todas":
     datos_calor = datos_calor[
         datos_calor["ronda"] == ronda_elegida
     ].copy()
+
 
 # Creamos intervalos de 15 minutos
 intervalos = [
@@ -211,3 +213,20 @@ else:
     )
 
     st.plotly_chart(figura)
+
+
+# 3. Gráfico circular de eventos a favor y en contra
+
+st.header("3. Eventos a favor y en contra")
+
+seleccion_elegida = st.selectbox(
+    "Selección para analizar sus eventos",
+    selecciones
+)
+
+# Seleccionamos todos los eventos de los partidos de esa selección
+datos_seleccion = eventos_partidos[
+    (eventos_partidos["seleccion_local"] == seleccion_elegida) |
+    (eventos_partidos["seleccion_visitante"] == seleccion_elegida)
+].copy()
+
