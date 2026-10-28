@@ -35,336 +35,421 @@ rondas = [
 
 st.title("Análisis del Mundial 2026")
 
+pestana1, pestana2, pestana3 = st.tabs([
+    "Ventanas de partidos",
+    "Rendimiento de jugadores",
+    "Impacto arbitral"
+])
+
 # 1. Eventos de un partido
+with pestana1:
+    st.header("1. Eventos de un partido")
 
-st.header("1. Eventos de un partido")
+    partido_elegido = st.selectbox(
+        "Escoge un partido",
+        partidos["partido"].tolist()
+    )
 
-partido_elegido = st.selectbox(
-    "Escoge un partido",
-    partidos["partido"].tolist()
-)
+    eventos_partido = eventos_partidos[
+        eventos_partidos["partido"] == partido_elegido
+    ].copy()
 
-eventos_partido = eventos_partidos[
-    eventos_partidos["partido"] == partido_elegido
-].copy()
+    # Obtenemos las selecciones del partido
+    datos_partido = partidos[
+        partidos["partido"] == partido_elegido
+    ]
 
-# Obtenemos las selecciones del partido
-datos_partido = partidos[
-    partidos["partido"] == partido_elegido
-]
+    local = datos_partido["seleccion_local"].iloc[0]
+    visitante = datos_partido["seleccion_visitante"].iloc[0]
 
-local = datos_partido["seleccion_local"].iloc[0]
-visitante = datos_partido["seleccion_visitante"].iloc[0]
+    # Local hacia arriba y visitante hacia abajo
+    eventos_partido["altura"] = eventos_partido["seleccion_evento"].map({
+        local: 1,
+        visitante: -1
+    })
 
-# Local hacia arriba y visitante hacia abajo
-eventos_partido["altura"] = eventos_partido["seleccion_evento"].map({
-    local: 1,
-    visitante: -1
-})
-
-colores = {
-    "Goal": "green",
-    "Assist": "blue",
-    "Yellow Card": "yellow",
-    "Red Card": "red",
-    "VAR Review": "pink",
-    "Penalty Shootout Goal": "purple",
-    "Penalty Shootout Miss": "orange"
-}
-
-figura = px.bar(
-    eventos_partido,
-    x="minuto_evento",
-    y="altura",
-    color="tipo_evento",
-    color_discrete_map=colores,
-    barmode="relative",
-    hover_data=[
-        "nombre_jugador",
-        "minuto_evento",
-        "seleccion_evento"
-    ],
-    title=partido_elegido,
-    labels={
-        "minuto_evento": "Minuto",
-        "altura": f"← {visitante} | {local} →",
-        "tipo_evento": "Tipo de evento"
+    colores = {
+        "Goal": "green",
+        "Assist": "blue",
+        "Yellow Card": "yellow",
+        "Red Card": "red",
+        "VAR Review": "pink",
+        "Penalty Shootout Goal": "purple",
+        "Penalty Shootout Miss": "orange"
     }
-)
 
-# Barras estrechas para señalar cada evento
-figura.update_traces(width=0.8)
+    figura = px.bar(
+        eventos_partido,
+        x="minuto_evento",
+        y="altura",
+        color="tipo_evento",
+        color_discrete_map=colores,
+        barmode="relative",
+        hover_data=[
+            "nombre_jugador",
+            "minuto_evento",
+            "seleccion_evento"
+        ],
+        title=partido_elegido,
+        labels={
+            "minuto_evento": "Minuto",
+            "altura": f"← {visitante} | {local} →",
+            "tipo_evento": "Tipo de evento"
+        }
+    )
 
-# Ocultamos los números del eje vertical
-figura.update_yaxes(
-    showticklabels=False,
-    title_text=f"↓ {visitante} | {local} ↑"
-)
+    # Barras estrechas para señalar cada evento
+    figura.update_traces(width=0.8)
 
-# Señalamos el descanso y el minuto 90
-figura.add_vline(
-    x=45,
-    line_dash="dash",
-    annotation_text="Descanso"
-)
+    # Ocultamos los números del eje vertical
+    figura.update_yaxes(
+        showticklabels=False,
+        title_text=f"↓ {visitante} | {local} ↑"
+    )
 
-figura.add_vline(
-    x=90,
-    line_dash="dash",
-    annotation_text="90'"
-)
+    # Señalamos el descanso y el minuto 90
+    figura.add_vline(
+        x=45,
+        line_dash="dash",
+        annotation_text="Descanso"
+    )
 
-st.plotly_chart(figura)
+    figura.add_vline(
+        x=90,
+        line_dash="dash",
+        annotation_text="90'"
+    )
 
-
-# 2. Mapa de calor de eventos
-st.header("2. ¿En qué momentos ocurren más eventos?")
-
-# Selectores
-tipo_elegido = st.selectbox(
-    "Tipo de evento para el mapa de calor",
-    ["Todos", "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"]
-)
-
-ronda_elegida = st.selectbox(
-    "Ronda para el mapa de calor",
-    ["Todas"] + rondas
-)
-
-# Copiamos los datos para trabajar sin modificar el original
-datos_calor = eventos_partidos.copy()
+    st.plotly_chart(figura)
 
 
-# Excluimos las tandas de penaltis: no forman parte del tiempo de juego
-datos_calor = datos_calor[
-    datos_calor["tipo_evento"].isin([
-        "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"
-    ])
-].copy()
+    # 2. Mapa de calor de eventos
+    st.header("2. ¿En qué momentos ocurren más eventos?")
 
-datos_calor = datos_calor[
-    datos_calor["minuto_evento"].between(0, 120)
-].copy()
+    # Selectores
+    tipo_elegido = st.selectbox(
+        "Tipo de evento para el mapa de calor",
+        ["Todos", "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"]
+    )
 
-# Aplicamos los filtros
-if tipo_elegido != "Todos":
+    ronda_elegida = st.selectbox(
+        "Ronda para el mapa de calor",
+        ["Todas"] + rondas
+    )
+
+    # Copiamos los datos para trabajar sin modificar el original
+    datos_calor = eventos_partidos.copy()
+
+
+    # Excluimos las tandas de penaltis: no forman parte del tiempo de juego
     datos_calor = datos_calor[
-        datos_calor["tipo_evento"] == tipo_elegido
+        datos_calor["tipo_evento"].isin([
+            "Goal", "Assist", "Yellow Card", "Red Card", "VAR Review"
+        ])
     ].copy()
 
-if ronda_elegida != "Todas":
     datos_calor = datos_calor[
-        datos_calor["ronda"] == ronda_elegida
+        datos_calor["minuto_evento"].between(0, 120)
     ].copy()
 
+    # Aplicamos los filtros
+    if tipo_elegido != "Todos":
+        datos_calor = datos_calor[
+            datos_calor["tipo_evento"] == tipo_elegido
+        ].copy()
 
-# Creamos intervalos de 15 minutos
-intervalos = [
-    "0-15", "15-30", "30-45", "45-60",
-    "60-75", "75-90", "90-105", "105-120"
-]
+    if ronda_elegida != "Todas":
+        datos_calor = datos_calor[
+            datos_calor["ronda"] == ronda_elegida
+        ].copy()
 
-datos_calor["intervalo"] = ""
 
-for inicio in range(0, 120, 15):
-    fin = inicio + 15
+    # Creamos intervalos de 15 minutos
+    intervalos = [
+        "0-15", "15-30", "30-45", "45-60",
+        "60-75", "75-90", "90-105", "105-120"
+    ]
 
-    if inicio == 0:
-        mascara = datos_calor["minuto_evento"].between(0, fin)
+    datos_calor["intervalo"] = ""
+
+    for inicio in range(0, 120, 15):
+        fin = inicio + 15
+
+        if inicio == 0:
+            mascara = datos_calor["minuto_evento"].between(0, fin)
+        else:
+            mascara = (
+                (datos_calor["minuto_evento"] > inicio) &
+                (datos_calor["minuto_evento"] <= fin)
+            )
+
+        datos_calor.loc[mascara, "intervalo"] = f"{inicio}-{fin}"
+
+    # Contamos los eventos de cada tipo en cada intervalo
+    resumen = datos_calor.groupby(
+        ["tipo_evento", "intervalo"]
+    ).size().reset_index(name="cantidad")
+
+    # Organizamos los recuentos como una tabla
+    tabla_calor = resumen.pivot(
+        index="tipo_evento",
+        columns="intervalo",
+        values="cantidad"
+    )
+
+    # Ordenamos las columnas y completamos con cero los huecos
+    tabla_calor = tabla_calor.reindex(columns=intervalos)
+    tabla_calor = tabla_calor.fillna(0)
+
+    if datos_calor.empty:
+        st.write("No hay eventos para los filtros seleccionados.")
+
     else:
-        mascara = (
-            (datos_calor["minuto_evento"] > inicio) &
-            (datos_calor["minuto_evento"] <= fin)
+        figura = px.imshow(
+            tabla_calor,
+            text_auto=True,
+            color_continuous_scale="Blues",
+            aspect="auto",
+            labels={
+                "x": "Minuto del partido",
+                "y": "Tipo de evento",
+                "color": "Número de eventos"
+            },
+            title="Distribución de eventos durante el partido"
         )
 
-    datos_calor.loc[mascara, "intervalo"] = f"{inicio}-{fin}"
+        st.plotly_chart(figura)
 
-# Contamos los eventos de cada tipo en cada intervalo
-resumen = datos_calor.groupby(
-    ["tipo_evento", "intervalo"]
-).size().reset_index(name="cantidad")
 
-# Organizamos los recuentos como una tabla
-tabla_calor = resumen.pivot(
-    index="tipo_evento",
-    columns="intervalo",
-    values="cantidad"
-)
+    # 3. Gráfico circular de eventos a favor y en contra
 
-# Ordenamos las columnas y completamos con cero los huecos
-tabla_calor = tabla_calor.reindex(columns=intervalos)
-tabla_calor = tabla_calor.fillna(0)
+    st.header("3. Eventos a favor y en contra")
 
-if datos_calor.empty:
-    st.write("No hay eventos para los filtros seleccionados.")
-
-else:
-    figura = px.imshow(
-        tabla_calor,
-        text_auto=True,
-        color_continuous_scale="Blues",
-        aspect="auto",
-        labels={
-            "x": "Minuto del partido",
-            "y": "Tipo de evento",
-            "color": "Número de eventos"
-        },
-        title="Distribución de eventos durante el partido"
+    seleccion_elegida = st.selectbox(
+        "Selección para analizar sus eventos",
+        selecciones
     )
 
-    st.plotly_chart(figura)
+    # Seleccionamos todos los eventos de los partidos de esa selección
+    datos_seleccion = eventos_partidos[
+        (eventos_partidos["seleccion_local"] == seleccion_elegida) |
+        (eventos_partidos["seleccion_visitante"] == seleccion_elegida)
+    ].copy()
 
 
-# 3. Gráfico circular de eventos a favor y en contra
+    # Clasificación cuando el evento pertenece a nuestra selección
+    categorias_propias = {
+        "Goal": "Gol a favor",
+        "Assist": "Asistencia a favor",
+        "Yellow Card": "Amarilla propia (en contra)",
+        "Red Card": "Roja propia (en contra)",
+        "Penalty Shootout Goal": "Gol de tanda a favor",
+        "Penalty Shootout Miss": "Fallo propio en tanda (en contra)",
+        "VAR Review": "Revisión VAR (neutral)"
+    }
 
-st.header("3. Eventos a favor y en contra")
+    # Clasificación cuando el evento pertenece al rival
+    categorias_rival = {
+        "Goal": "Gol en contra",
+        "Assist": "Asistencia del rival (en contra)",
+        "Yellow Card": "Amarilla al rival (a favor)",
+        "Red Card": "Roja al rival (a favor)",
+        "Penalty Shootout Goal": "Gol de tanda en contra",
+        "Penalty Shootout Miss": "Fallo rival en tanda (a favor)",
+        "VAR Review": "Revisión VAR (neutral)"
+    }
 
-seleccion_elegida = st.selectbox(
-    "Selección para analizar sus eventos",
-    selecciones
-)
+    # Identificamos quién es el rival en cada fila
+    datos_seleccion["rival"] = datos_seleccion["seleccion_local"]
 
-# Seleccionamos todos los eventos de los partidos de esa selección
-datos_seleccion = eventos_partidos[
-    (eventos_partidos["seleccion_local"] == seleccion_elegida) |
-    (eventos_partidos["seleccion_visitante"] == seleccion_elegida)
-].copy()
-
-
-# Clasificación cuando el evento pertenece a nuestra selección
-categorias_propias = {
-    "Goal": "Gol a favor",
-    "Assist": "Asistencia a favor",
-    "Yellow Card": "Amarilla propia (en contra)",
-    "Red Card": "Roja propia (en contra)",
-    "Penalty Shootout Goal": "Gol de tanda a favor",
-    "Penalty Shootout Miss": "Fallo propio en tanda (en contra)",
-    "VAR Review": "Revisión VAR (neutral)"
-}
-
-# Clasificación cuando el evento pertenece al rival
-categorias_rival = {
-    "Goal": "Gol en contra",
-    "Assist": "Asistencia del rival (en contra)",
-    "Yellow Card": "Amarilla al rival (a favor)",
-    "Red Card": "Roja al rival (a favor)",
-    "Penalty Shootout Goal": "Gol de tanda en contra",
-    "Penalty Shootout Miss": "Fallo rival en tanda (a favor)",
-    "VAR Review": "Revisión VAR (neutral)"
-}
-
-# Identificamos quién es el rival en cada fila
-datos_seleccion["rival"] = datos_seleccion["seleccion_local"]
-
-mascara_local = (
-    datos_seleccion["seleccion_local"] == seleccion_elegida
-)
-
-datos_seleccion.loc[mascara_local, "rival"] = (
-    datos_seleccion.loc[mascara_local, "seleccion_visitante"]
-)
-
-# Identificamos los eventos propios y los del rival
-mascara_propia = (
-    datos_seleccion["seleccion_evento"] == seleccion_elegida
-)
-
-mascara_rival = (
-    datos_seleccion["seleccion_evento"] == datos_seleccion["rival"]
-)
-
-datos_seleccion["categoria"] = "Sin clasificar"
-
-datos_seleccion.loc[mascara_propia, "categoria"] = (
-    datos_seleccion.loc[mascara_propia, "tipo_evento"]
-    .map(categorias_propias)
-)
-
-datos_seleccion.loc[mascara_rival, "categoria"] = (
-    datos_seleccion.loc[mascara_rival, "tipo_evento"]
-    .map(categorias_rival)
-)
-
-# El VAR es neutral, independientemente de la selección asociada
-datos_seleccion.loc[
-    datos_seleccion["tipo_evento"] == "VAR Review",
-    "categoria"
-] = "Revisión VAR (neutral)"
-
-datos_seleccion["categoria"] = (
-    datos_seleccion["categoria"].fillna("Sin clasificar")
-)
-
-# Contamos los eventos de cada categoría
-resumen = (
-    datos_seleccion.groupby("categoria")
-    .size()
-    .reset_index(name="cantidad")
-)
-
-resumen = resumen.sort_values("cantidad", ascending=False)
-
-if datos_seleccion.empty:
-    st.write("No hay eventos para esta selección.")
-
-else:
-    figura = px.pie(
-        resumen,
-        names="categoria",
-        values="cantidad",
-        hole=0.4,
-        title=f"Eventos en los partidos de {seleccion_elegida}"
+    mascara_local = (
+        datos_seleccion["seleccion_local"] == seleccion_elegida
     )
 
-    # Mostramos la cantidad y el porcentaje en cada sector
-    figura.update_traces(textinfo="value+percent")
+    datos_seleccion.loc[mascara_local, "rival"] = (
+        datos_seleccion.loc[mascara_local, "seleccion_visitante"]
+    )
 
-    st.plotly_chart(figura)
+    # Identificamos los eventos propios y los del rival
+    mascara_propia = (
+        datos_seleccion["seleccion_evento"] == seleccion_elegida
+    )
 
-    st.write("Detalle de los eventos:")
-    st.write(resumen)
+    mascara_rival = (
+        datos_seleccion["seleccion_evento"] == datos_seleccion["rival"]
+    )
+
+    datos_seleccion["categoria"] = "Sin clasificar"
+
+    datos_seleccion.loc[mascara_propia, "categoria"] = (
+        datos_seleccion.loc[mascara_propia, "tipo_evento"]
+        .map(categorias_propias)
+    )
+
+    datos_seleccion.loc[mascara_rival, "categoria"] = (
+        datos_seleccion.loc[mascara_rival, "tipo_evento"]
+        .map(categorias_rival)
+    )
+
+    # El VAR es neutral, independientemente de la selección asociada
+    datos_seleccion.loc[
+        datos_seleccion["tipo_evento"] == "VAR Review",
+        "categoria"
+    ] = "Revisión VAR (neutral)"
+
+    datos_seleccion["categoria"] = (
+        datos_seleccion["categoria"].fillna("Sin clasificar")
+    )
+
+    # Contamos los eventos de cada categoría
+    resumen = (
+        datos_seleccion.groupby("categoria")
+        .size()
+        .reset_index(name="cantidad")
+    )
+
+    resumen = resumen.sort_values("cantidad", ascending=False)
+
+    if datos_seleccion.empty:
+        st.write("No hay eventos para esta selección.")
+
+    else:
+        figura = px.pie(
+            resumen,
+            names="categoria",
+            values="cantidad",
+            hole=0.4,
+            title=f"Eventos en los partidos de {seleccion_elegida}"
+        )
+
+        # Mostramos la cantidad y el porcentaje en cada sector
+        figura.update_traces(textinfo="value+percent")
+
+        st.plotly_chart(figura)
+
+        st.write("Detalle de los eventos:")
+        st.write(resumen)
 
 
 # Análisis 2 - Rendimiento de jugadores clave
-# Gráfico de dispersión "Valor mercado" vs "Calificación media"
-st.header("4. Valor Mercado vs Calificación Media")
+with pestana2:
+    # Gráfico de dispersión "Valor mercado" vs "Calificación media"
+    st.header("4. Valor Mercado vs Calificación Media")
 
-# Cogemos jugadores con min 180 minutos y valor mercado y calificación media
-datos_jug = jugadores[jugadores["minutos_jugados"] >= 180].copy()
-datos_jug = datos_jug.dropna(subset=["valor_mercado", "calificacion_media"])
+    # Cogemos jugadores con min 180 minutos y valor mercado y calificación media
+    datos_jug = jugadores[jugadores["minutos_jugados"] >= 180].copy()
+    datos_jug = datos_jug.dropna(subset=["valor_mercado", "calificacion_media"])
 
-# Selector: por qué variable filtrar
-criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
+    # Selector: por qué variable filtrar
+    criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
 
-if criterio == "Selección":
-    sel = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
-    datos_jug = datos_jug[datos_jug["seleccion_nacional"] == sel]
+    if criterio == "Selección":
+        sel = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
+        datos_jug = datos_jug[datos_jug["seleccion_nacional"] == sel]
 
-elif criterio == "Partidos jugados":
-    pmin, pmax = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
-    if pmin < pmax:
-        rango = st.slider("Partidos jugados", pmin, pmax, (pmin, pmax))
-        datos_jug = datos_jug[datos_jug["partidos_jugados"].between(*rango)]
+    elif criterio == "Partidos jugados":
+        pmin, pmax = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
+        if pmin < pmax:
+            rango = st.slider("Partidos jugados", pmin, pmax, (pmin, pmax))
+            datos_jug = datos_jug[datos_jug["partidos_jugados"].between(*rango)]
 
-elif criterio == "Posición":
-    pos = st.selectbox("Posición", sorted(datos_jug["posicion"].unique()))
-    datos_jug = datos_jug[datos_jug["posicion"] == pos]
+    elif criterio == "Posición":
+        pos = st.selectbox("Posición", sorted(datos_jug["posicion"].unique()))
+        datos_jug = datos_jug[datos_jug["posicion"] == pos]
 
-if len(datos_jug) < 2:
-    st.write("No hay suficientes jugadores para los filtros seleccionados.")
-else:
-    fig = px.scatter(
-        datos_jug,
-        x="valor_mercado",
-        y="calificacion_media",
-        color="posicion",
-        hover_data=["nombre_jugador", "seleccion_nacional", "partidos_jugados", "minutos_jugados"],
-        title="Valor de mercado vs. calificación media",
-        labels={"valor_mercado": "Valor de mercado (€)",
-                "calificacion_media": "Calificación media"},
+    if len(datos_jug) < 2:
+        st.write("No hay suficientes jugadores para los filtros seleccionados.")
+    else:
+        fig = px.scatter(
+            datos_jug,
+            x="valor_mercado",
+            y="calificacion_media",
+            color="posicion",
+            hover_data=["nombre_jugador", "seleccion_nacional", "partidos_jugados", "minutos_jugados"],
+            title="Valor de mercado vs. calificación media",
+            labels={"valor_mercado": "Valor de mercado (€)",
+                    "calificacion_media": "Calificación media"},
+        )
+        fig.update_xaxes(type="log")
+        st.plotly_chart(fig)
+
+        correlacion = datos_jug["valor_mercado"].corr(datos_jug["calificacion_media"])
+        st.write(f"Correlación (Pearson): {correlacion:.2f}")
+
+
+# Analisis 3 - Impacto arbitral
+
+with pestana3:
+    # 7. Tarjetas por partido y ronda
+    st.header("7. Distribución de tarjetas por ronda")
+
+    # Seleccionamos únicamente los eventos de tarjetas
+    tarjetas = eventos[
+        eventos["tipo_evento"].isin(["Yellow Card", "Red Card"])
+    ].copy()
+
+    # Contamos cuántas tarjetas hay en cada partido
+    tarjetas_por_partido = tarjetas.groupby("index_partido").size()
+
+    # Partimos de todos los partidos para incluir los que no tienen tarjetas
+    datos_tarjetas = partidos.copy()
+
+    datos_tarjetas["numero_tarjetas"] = (
+        datos_tarjetas["index_partido"].map(tarjetas_por_partido)
     )
-    fig.update_xaxes(type="log")
-    st.plotly_chart(fig)
 
-    correlacion = datos_jug["valor_mercado"].corr(datos_jug["calificacion_media"])
-    st.write(f"Correlación (Pearson): {correlacion:.2f}")
+    # Si un partido no aparece en el recuento, tuvo cero tarjetas registradas
+    datos_tarjetas["numero_tarjetas"] = (
+        datos_tarjetas["numero_tarjetas"].fillna(0).astype(int)
+    )
+
+    # Orden de las rondas
+    orden_rondas = [
+        "Group Stage",
+        "Round of 32",
+        "Round of 16",
+        "Quarter-finals",
+        "Semi-finals",
+        "Third-place match",
+        "Final"
+    ]
+
+    # Creamos el diagrama de caja
+    figura = px.box(
+        datos_tarjetas,
+        x="ronda",
+        y="numero_tarjetas",
+        color="ronda",
+        points="all",
+        hover_data=["partido", "arbitro_partido"],
+        category_orders={"ronda": orden_rondas},
+        labels={
+            "ronda": "Ronda del Mundial",
+            "numero_tarjetas": "Número de tarjetas",
+            "partido": "Partido",
+            "arbitro_partido": "Árbitro"
+        },
+        title="Tarjetas por partido a lo largo del Mundial"
+    )
+
+    # Ocultamos la leyenda porque las rondas ya aparecen en el eje X
+    figura.update_layout(showlegend=False)
+
+    st.plotly_chart(figura)
+
+    # Resumen numérico para apoyar las conclusiones
+    resumen_tarjetas = (
+        datos_tarjetas.groupby("ronda")["numero_tarjetas"]
+        .agg(["count", "mean", "median"])
+    )
+
+    resumen_tarjetas = resumen_tarjetas.reindex(orden_rondas)
+
+    resumen_tarjetas = resumen_tarjetas.rename(columns={
+        "count": "Partidos",
+        "mean": "Media de tarjetas",
+        "median": "Mediana de tarjetas"
+    })
+
+    st.write("Resumen por ronda:")
+    st.write(resumen_tarjetas.round(2))
