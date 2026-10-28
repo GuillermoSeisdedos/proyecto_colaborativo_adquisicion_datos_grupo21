@@ -336,21 +336,24 @@ with pestana2:
     # Gráfico de dispersión "Valor mercado" vs "Calificación media"
     st.header("4. Valor Mercado vs Calificación Media")
 
-    # Cogemos jugadores con min 180 minutos y valor mercado y calificación media
+    # Filtramos el dataset para coger jugadores con min 180 minutos y valor mercado y calificación media
     datos_jug = jugadores[jugadores["minutos_jugados"] >= 180].copy()
     datos_jug = datos_jug.dropna(subset=["valor_mercado", "calificacion_media"])
 
     # Selector: por qué variable filtrar
     criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
 
+    # Creamos un selector para ver si hacemos alguno de los tres filtros requeridos
+    criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
+
     if criterio == "Selección":
-        sel = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
-        datos_jug = datos_jug[datos_jug["seleccion_nacional"] == sel]
+        seleleccion = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
+        datos_jug = datos_jug[datos_jug["seleccion_nacional"] == seleleccion]
 
     elif criterio == "Partidos jugados":
-        pmin, pmax = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
-        if pmin < pmax:
-            rango = st.slider("Partidos jugados", pmin, pmax, (pmin, pmax))
+        partdos_minimos, partdos_maximos = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
+        if partdos_minimos < partdos_maximos:
+            rango = st.slider("Partidos jugados", partdos_minimos, partdos_maximos, (partdos_minimos, partdos_maximos))
             datos_jug = datos_jug[datos_jug["partidos_jugados"].between(*rango)]
 
     elif criterio == "Posición":
@@ -375,6 +378,60 @@ with pestana2:
 
         correlacion = datos_jug["valor_mercado"].corr(datos_jug["calificacion_media"])
         st.write(f"Correlación (Pearson): {correlacion:.2f}")
+
+
+    # Punto 5
+    # Contamos los eventos de cada jugador (a partir de eventos)
+    metricas = jugadores.copy()
+    metricas = metricas[metricas["minutos_jugados"] >= 180].copy()
+
+    metricas["goles"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Goal"].groupby("nombre_jugador").size()).fillna(0)
+    metricas["asistencias"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Assist"].groupby("nombre_jugador").size()).fillna(0)
+    metricas["amarillas"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Yellow Card"].groupby("nombre_jugador").size()).fillna(0)
+    metricas["rojas"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Red Card"].groupby("nombre_jugador").size()).fillna(0)
+
+    # Goles concedidos: solo tiene sentido para porteros (goles recibidos por su selección)
+    goles_por_seleccion = (eventos_partidos[eventos_partidos["tipo_evento"] == "Goal"]
+                        .groupby("seleccion_evento").size())
+
+    def goles_recibidos(sel):
+        # goles marcados por los rivales en partidos de esa selección
+        partidos_sel = eventos_partidos[(eventos_partidos["seleccion_local"] == sel) |(eventos_partidos["seleccion_visitante"] == sel)]
+        goles = partidos_sel[partidos_sel["tipo_evento"] == "Goal"]
+        return (goles["seleccion_evento"] != sel).sum()
+
+    es_portero = metricas["posicion"].str.contains("Goalkeeper|Portero", case=False, na=False)
+    metricas["goles_concedidos"] = 0
+    metricas.loc[es_portero, "goles_concedidos"] = (metricas.loc[es_portero, "seleccion_nacional"].map(goles_recibidos))
+
+    # Métricas por minuto
+    m = metricas["minutos_jugados"]
+    metricas["goles_min"] = metricas["goles"] / m
+    metricas["asist_min"] = metricas["asistencias"] / m
+    metricas["ga_min"] = (metricas["goles"] + metricas["asistencias"]) / m
+    metricas["concedidos_min"] = metricas["goles_concedidos"] / m
+    metricas["amarillas_min"] = metricas["amarillas"] / m
+    metricas["rojas_min"] = metricas["rojas"] / m
+
+    # Métrica agregada: normalizamos todo entre 0 y 1 y ponderamos
+    cols = ["goles_min", "asist_min", "ga_min", "concedidos_min", "amarillas_min", "rojas_min"]
+    norm = (metricas[cols] - metricas[cols].min()) / (metricas[cols].max() - metricas[cols].min())
+    norm = norm.fillna(0)
+
+    metricas["metrica_agregada"] = (
+        0.35 * norm["goles_min"]
+        + 0.25 * norm["asist_min"]
+        + 0.15 * norm["ga_min"]
+        - 0.10 * norm["concedidos_min"]
+        - 0.10 * norm["amarillas_min"]
+        - 0.05 * norm["rojas_min"]
+    )
+
+    # Ranking de valor de mercado entre TODOS los jugadores (1º = más valioso)
+    jugadores["ranking_valor"] = jugadores["valor_mercado"].rank(ascending=False, method="min").astype(int)
+    metricas["ranking_valor"] = metricas["nombre_jugador"].map(
+        jugadores.set_index("nombre_jugador")["ranking_valor"]
+    )
 
 
 # Analisis 3 - Impacto arbitral
