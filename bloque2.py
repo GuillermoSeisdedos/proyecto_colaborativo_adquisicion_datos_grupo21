@@ -149,7 +149,7 @@ with pestana1:
     ].copy()
 
     datos_calor = datos_calor[
-        datos_calor["minuto_evento"].between(0, 120)
+        datos_calor["minuto_evento"] >= 0
     ].copy()
 
     # Aplicamos los filtros
