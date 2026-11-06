@@ -382,32 +382,20 @@ with pestana2:
 
     # Contamos los eventos de cada jugador 
     # Creamos un df llamado metricas para que tenga todo lo necesario, sin tener que editar el df de jugadores directamente
-    metricas = jugadores.copy()
-    metricas = metricas[metricas["minutos_jugados"] >= 180].copy()
-    metricas["goles"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Goal"].groupby("nombre_jugador").size()).fillna(0)
-    metricas["asistencias"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Assist"].groupby("nombre_jugador").size()).fillna(0)
-    metricas["amarillas"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Yellow Card"].groupby("nombre_jugador").size()).fillna(0)
-    metricas["rojas"] = metricas["nombre_jugador"].map(eventos[eventos["tipo_evento"] == "Red Card"].groupby("nombre_jugador").size()).fillna(0)
-
-    def goles_recibidos(sel):
-        # goles marcados por los rivales en partidos de esa selección
-        partidos_sel = eventos_partidos[(eventos_partidos["seleccion_local"] == sel) |(eventos_partidos["seleccion_visitante"] == sel)]
-        goles = partidos_sel[partidos_sel["tipo_evento"] == "Goal"]
-        return (goles["seleccion_evento"] != sel).sum()
     
-    es_portero = metricas["posicion"] == "GK"
-    metricas["goles_concedidos"] = metricas["seleccion_nacional"].map(goles_recibidos)
-    # Solo los porteros conservan ese dato; el resto, 0
-    metricas.loc[~es_portero, "goles_concedidos"] = 0
+    metricas = jugadores[jugadores["minutos_jugados"] >= 180].copy()
 
-    # Métricas por minuto
+    es_portero = metricas["posicion"] == "GK"
+    metricas.loc[~es_portero, "goles_concedidos"] = 0 # Me aseguro que solo los porteros tengan goles concebidos
+
+    # Métricas por minuto 
     m = metricas["minutos_jugados"]
     metricas["goles_min"] = metricas["goles"] / m
     metricas["asist_min"] = metricas["asistencias"] / m
     metricas["ga_min"] = (metricas["goles"] + metricas["asistencias"]) / m
     metricas["concedidos_min"] = metricas["goles_concedidos"] / m
-    metricas["amarillas_min"] = metricas["amarillas"] / m
-    metricas["rojas_min"] = metricas["rojas"] / m
+    metricas["amarillas_min"] = metricas["tarjetas_amarillas"] / m
+    metricas["rojas_min"] = metricas["tarjetas_rojas"] / m
 
     # Usamos esta función para normalizar entre 0 y 1 dentro de cada grupo
     def normalizar(serie):
@@ -487,17 +475,17 @@ with pestana2:
 
     seleccion_b = st.selectbox(
         "Selección",
-        ["Todas"] + sorted(metricas["seleccion_nacional"].unique()),
+        ["Todas"] + sorted(jugadores["seleccion_nacional"].unique()),
         key="seleccion_burbujas"
     )
 
     posicion_b = st.selectbox(
         "Posición",
-        ["Todas"] + sorted(metricas["posicion"].unique()),
+        ["Todas"] + sorted(jugadores["posicion"].unique()),
         key="posicion_burbujas"
     )
 
-    datos_burbujas = metricas.copy()
+    datos_burbujas = jugadores.copy()
 
     if seleccion_b != "Todas":
         datos_burbujas = datos_burbujas[datos_burbujas["seleccion_nacional"] == seleccion_b]
@@ -505,7 +493,8 @@ with pestana2:
     if posicion_b != "Todas":
         datos_burbujas = datos_burbujas[datos_burbujas["posicion"] == posicion_b]
 
-    # Color según si el jugador ha marcado
+    # Color según si el jugador ha marcado o no
+    datos_burbujas = datos_burbujas.copy()
     datos_burbujas["marcador"] = "No ha marcado"
     datos_burbujas.loc[datos_burbujas["goles"] > 0, "marcador"] = "Ha marcado"
 
@@ -668,7 +657,7 @@ with pestana3:
             labels={"indice": "Índice de intervención arbitral", "arbitro_partido": "Árbitro"},
             title="Índice por partido (puntos) y media por árbitro (rombos rojos)"
         )
-        figura8.update_traces(marker=dict(size=8, opacity=0.5))
+        figura8.update_traces(marker=dict(size=8, opacity=0.7))
 
         # Un rombo rojo con la media de cada árbitro
         figura_media = px.scatter(
