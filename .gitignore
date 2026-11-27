@@ -1,0 +1,12 @@
+# Credenciales (no subir nunca)
+token.env
+.env
+
+# Archivos generados automáticamente
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+
+# Caché de respuestas de las APIs
+cache/
