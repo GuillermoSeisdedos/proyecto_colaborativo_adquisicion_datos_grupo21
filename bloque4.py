@@ -320,10 +320,10 @@ with pestana1:
     st.plotly_chart(fig)
 
     trimestres = con_fecha["trimestre"].value_counts(normalize=True) * 100
-    primer_trimestre = round(trimestres.get(1, 0), 1)
-    ultimo_trimestre = round(trimestres.get(4, 0), 1)
-    st.write(f"Nacidos entre enero y marzo: {primer_trimestre} %")
-    st.write(f"Nacidos entre octubre y diciembre: {ultimo_trimestre} %")
+    nombres_trimestres = ["enero y marzo", "abril y junio", "julio y septiembre", "octubre y diciembre"]
+    for i in range(4):
+        porcentaje = round(trimestres.get(i + 1, 0), 1)
+        st.write(f"Nacidos entre {nombres_trimestres[i]}: {porcentaje} %")
 
     por_posicion = con_fecha.groupby(["posicion", "trimestre"]).size().reset_index(name="jugadores")
     por_posicion["trimestre"] = "T" + por_posicion["trimestre"].astype(str)
