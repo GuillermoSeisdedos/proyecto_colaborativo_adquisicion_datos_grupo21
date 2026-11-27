@@ -335,6 +335,30 @@ with pestana1:
                  title="Trimestre de nacimiento según la posición")
     st.plotly_chart(fig)
 
+    st.subheader("Conclusiones")
+    st.write("""
+Se ve claramente que hay más jugadores nacidos a principio de año. Entre enero y marzo
+nacieron el 28.8 % de los jugadores del Mundial y entre octubre y diciembre solo el 20.4 %,
+cuando si no hubiera ningún efecto cada trimestre tendría más o menos un 25 %. Además el
+porcentaje va bajando trimestre a trimestre, así que no es algo puntual de un mes concreto.
+
+Por meses pasa lo mismo: febrero tiene casi un 10 % a pesar de ser el mes más corto,
+mientras que noviembre y diciembre se quedan en un 6-7 %.
+
+Esto coincide con lo que dicen los estudios que menciona el enunciado. Nuestra explicación
+es que en el fútbol base los equipos se forman por año de nacimiento, y un niño nacido en
+enero puede tener casi un año más de desarrollo físico que uno nacido en diciembre. Por eso
+es más fácil que los nacidos al principio del año destaquen, entren en las academias y
+lleguen a profesionales.
+
+Si lo separamos por posición, donde más se nota es en los porteros: el 33.1 % nació en el
+primer trimestre y solo el 13.1 % en el último. Tiene sentido porque en la portería la
+altura y el físico pesan mucho cuando se es joven.
+
+Aun así, el efecto no es determinante, ya que casi la mitad de los jugadores nació en la
+segunda mitad del año.
+""")
+
 # 4. Jugadores de las 5 grandes ligas
 with pestana2:
     st.header("4. Jugadores de las 5 grandes ligas")
@@ -387,6 +411,32 @@ with pestana2:
                  title="Jugadores de las 5 grandes ligas en los últimos Mundiales")
     st.plotly_chart(fig)
     st.dataframe(comparacion, hide_index=True)
+
+    st.subheader("Conclusiones")
+    st.write("""
+De los 1248 jugadores del Mundial, 485 juegan en alguna de las 5 grandes ligas, un 38.9 %.
+La liga más representada con diferencia es la Premier League con 159 jugadores, seguida
+de la Bundesliga con 102. LaLiga, la Ligue 1 y la Serie A están bastante igualadas, con
+80, 78 y 66 jugadores. Esto encaja con que la Premier es la liga con más dinero y la que
+más jugadores extranjeros ficha.
+
+Por selecciones hay muchísima diferencia. España, Alemania e Inglaterra tienen el 96 % de
+sus jugadores en las grandes ligas, y Francia, Suiza y Países Bajos también pasan del 80 %.
+En cambio Curaçao, Panamá, Irán, Irak y Catar no tienen ningún jugador en ellas, y otras
+como Jordania, Nueva Zelanda o Cabo Verde solo tienen uno. Estas selecciones juegan casi
+todas en sus ligas locales o en ligas de su región.
+
+Comparando con los Mundiales anteriores sí que se nota el cambio de formato. En 2018 y
+2022 había 32 selecciones y alrededor de la mitad de los jugadores jugaba en las 5 grandes
+ligas, un 52.3 % y un 50.2 %. En 2026, con 48 selecciones, el porcentaje baja al 38.9 %.
+El número de jugadores de las grandes ligas ha subido de 417 a 485, pero mucho menos que
+el total de jugadores, que pasa de 831 a 1248. Es decir, la mayoría de los jugadores nuevos
+vienen de las selecciones que se han clasificado gracias a la ampliación, que tienen muy
+pocos jugadores en las grandes ligas.
+
+Hay que tener en cuenta que para las ligas hemos usado las plantillas de la temporada
+2025/26, que es la que terminó justo antes del Mundial.
+""")
 
 # 7. Mapa de los estadios
 with pestana3:
