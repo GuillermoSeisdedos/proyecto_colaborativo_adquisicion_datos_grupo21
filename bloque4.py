@@ -38,6 +38,9 @@ https://docs.football-data.org/general/v4/index.html
     plantillas a la vez (6 llamadas en total: WC + 5 ligas), en lugar de una
     llamada por jugador (más de 1.200). Además, cada respuesta se guarda en la
     carpeta cache/ para no repetir llamadas si el script se vuelve a ejecutar.
+  - Control del límite: se leen las cabeceras de cada respuesta
+    X-Requests-Available-Minute (llamadas que quedan en el minuto) y
+    X-RequestCounter-Reset (segundos hasta que se reinicia el contador).
 
 =============================================================================
 EJERCICIO 5 - Análisis de la documentación de OpenStreetMap
@@ -206,10 +209,12 @@ def consultar_football_data(ruta, parametros, token):
     respuesta = requests.get(URL_FOOTBALL_DATA + ruta, params=parametros,
                              headers={"X-Auth-Token": token}, timeout=30)
 
-    # Si superamos el límite por minuto, la API devuelve 429: esperamos y repetimos
+    # Si superamos el límite por minuto, la API devuelve 429: esperamos los
+    # segundos que indica la cabecera X-RequestCounter-Reset y repetimos
     if respuesta.status_code == 429:
-        print("  Límite de llamadas alcanzado, esperando 60 segundos...")
-        time.sleep(60)
+        espera = int(respuesta.headers.get("X-RequestCounter-Reset", 60)) + 1
+        print(f"  Límite de llamadas alcanzado, esperando {espera} segundos...")
+        time.sleep(espera)
         respuesta = requests.get(URL_FOOTBALL_DATA + ruta, params=parametros,
                                  headers={"X-Auth-Token": token}, timeout=30)
 
@@ -220,7 +225,14 @@ def consultar_football_data(ruta, parametros, token):
     with open(archivo_cache, "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, indent=2)
 
-    time.sleep(6)  # 10 llamadas/minuto -> una llamada cada 6 segundos
+    # Control del límite (10 llamadas/minuto) con las cabeceras de la respuesta:
+    # X-Requests-Available-Minute indica las llamadas que quedan en este minuto y
+    # X-RequestCounter-Reset los segundos que faltan para que se reinicie el contador.
+    disponibles = int(respuesta.headers.get("X-Requests-Available-Minute", 1))
+    if disponibles == 0:
+        espera = int(respuesta.headers.get("X-RequestCounter-Reset", 60)) + 1
+        print(f"  Sin llamadas disponibles este minuto, esperando {espera} segundos...")
+        time.sleep(espera)
     return datos
 
 
