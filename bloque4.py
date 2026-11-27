@@ -1,37 +1,16 @@
 # BLOQUE 4 - Proyecto Mundial 2026 - Grupo 21
 # Mateo Rattazzi Aranda y Guillermo Seisdedos Rico
-#
-# Como se ejecuta:
-#   python bloque4.py extraer             -> llama a las APIs y guarda los Excel
-#   python bloque4.py estadios x.xlsx     -> solo el ejercicio 6 con otro Excel
-#   streamlit run bloque4.py              -> muestra los graficos
-#
-# El token de football-data se guarda en token.env, que esta en el .gitignore
-#
+
 # EJERCICIO 2 - Documentacion de football-data.org
-# - URL base: https://api.football-data.org/v4/
-# - Hay que mandar el token en la cabecera X-Auth-Token
-# - El plan gratis deja hacer 10 llamadas por minuto y tiene el Mundial y las
-#   5 grandes ligas: PL, PD, BL1, SA y FL1
-# - Usamos /competitions/{codigo}/teams?season={año}, que devuelve todos los
-#   equipos de la competicion con su plantilla: id, nombre, fecha de
-#   nacimiento, nacionalidad y posicion de cada jugador
-# - Asi con una llamada por competicion tenemos todos los jugadores, en total
-#   6 llamadas en vez de una por jugador
-# - El id de cada jugador es el mismo en todas las competiciones, por eso lo
-#   usamos para saber que jugadores del Mundial juegan en cada liga
-# - Las respuestas se guardan en la carpeta cache para no repetir llamadas
-# - Las cabeceras X-Requests-Available-Minute y X-RequestCounter-Reset dicen
-#   cuantas llamadas quedan en el minuto y cuantos segundos faltan para que se
-#   reinicie el contador
-#
+# Usamos /v4/competitions/{codigo}/teams, que devuelve todos los equipos de una
+# competicion con su plantilla: id, nombre, posicion y fecha de nacimiento.
+# El token va en la cabecera X-Auth-Token y el plan gratis permite 10 llamadas
+# por minuto, asi que hacemos una llamada por competicion, 6 en total.
+
 # EJERCICIO 5 - Documentacion de OpenStreetMap
-# - La API v0.6 solo deja pedir elementos por su id o por un rectangulo de
-#   coordenadas, no se puede buscar por nombre
-# - Para buscar un estadio por su nombre usamos Nominatim, que es el buscador
-#   de OpenStreetMap: https://nominatim.openstreetmap.org/search
-# - No hace falta clave, pero hay que poner un User-Agent y hacer como mucho
-#   una peticion por segundo
+# La API v0.6 solo permite pedir elementos por su id o por coordenadas, no
+# buscar por nombre. Por eso usamos Nominatim, el buscador de OpenStreetMap,
+# que no necesita clave pero pide un User-Agent y una peticion por segundo.
 
 import json
 import os
