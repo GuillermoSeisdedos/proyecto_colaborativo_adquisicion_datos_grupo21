@@ -97,6 +97,10 @@ def punto_3_crear():
     "28 de junio de 2026": "28/06/2026",
     "3 de julio de 2026": "03/07/2026",
     "7 de julio de 2026": "07/07/2026"})
+    # Las fechas con el año delante ("2026-06-13T19:00:00Z" y "20260613") las pasamos a dd/mm/aaaa,
+    # porque con dayfirst=True se leerían con el día y el mes cambiados
+    partidos["fecha_partido"] = partidos["fecha_partido"].str.replace(r"^(\d{4})-(\d{2})-(\d{2})T.*$", r"\3/\2/\1", regex=True)
+    partidos["fecha_partido"] = partidos["fecha_partido"].str.replace(r"^(\d{4})(\d{2})(\d{2})$", r"\3/\2/\1", regex=True)
     partidos["fecha_partido"] = pd.to_datetime(partidos["fecha_partido"], errors="coerce",dayfirst=True,format="mixed")
     hubo_prorroga = matches["result_type"].isin(["Extra Time", "Penalties"])
     partidos["prorroga"] = hubo_prorroga.map({True: "SI", False: "NO"})
@@ -232,6 +236,8 @@ def punto_4_5_6_7_limpiar(partidos, jugadores, eventos) -> tuple:
     expresion_regular = r"(\d{4})-(\d{2})-(\d{2})"
     meses = {1: "enero", 2: "febrero", 3: "marzo", 4: "abril", 5: "mayo", 6: "junio", 7: "julio", 8: "agosto", 9: "septiembre", 10: "octubre", 11: "noviembre", 12: "diciembre"}
 
+    # Pasamos la columna a tipo texto para poder guardar la fecha con el nombre del mes
+    partidos["fecha_partido"] = partidos["fecha_partido"].astype(object)
     for indice in partidos.index:
         texto = str(partidos.loc[indice]["fecha_partido"])
         coincidencia = re.search(expresion_regular, texto)
@@ -275,5 +281,5 @@ def punto_4_5_6_7_limpiar(partidos, jugadores, eventos) -> tuple:
 
     # Imputación por interpolación para minuto_evento en eventos
     eventos["minuto_evento"] = (eventos.groupby("index_partido")["minuto_evento"].transform(lambda s: s.interpolate("linear").bfill()))
-    print(f"Valores nulos de minuto_evento después de la imputación: {eventos["minuto_evento"].isna().sum()}") # Comprobación de correcta imputación
+    print(f"Valores nulos de minuto_evento después de la imputación: {eventos['minuto_evento'].isna().sum()}") # Comprobación de correcta imputación
     return (partidos, jugadores, eventos)
