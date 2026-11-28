@@ -14,6 +14,7 @@ Bloque 2 del proyecto: dashboard interactivo con Plotly y Streamlit que analiza 
 | `partidosWC26.xlsx` | Partidos del Mundial (resultado del Bloque 1) |
 | `eventosWC26.xlsx` | Eventos de cada partido: goles, tarjetas, VAR… (resultado del Bloque 1) |
 | `jugadoresWC2026.xlsx` | Jugadores con sus estadísticas y valor de mercado (resultado del Bloque 1) |
+| `Bloque2_Mateo_Rattazzi_Guillermo_Seisdedos.pdf` | Presentación del bloque con los gráficos, resultados y conclusiones |
 
 ## Instalación
 
