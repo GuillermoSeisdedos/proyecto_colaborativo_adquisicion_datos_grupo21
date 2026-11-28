@@ -13,7 +13,7 @@ Análisis del Mundial 2026 a partir de los datasets de partidos, eventos y jugad
 | 1 | `bloque1.py`, `main.py` | Importación, exploración, limpieza, imputación y exportación de los datasets |
 | 1 | `*.csv` | Datasets originales |
 | 1 | `partidosWC26.xlsx`, `eventosWC26.xlsx`, `jugadoresWC2026.xlsx` | Datasets limpios (resultado del Bloque 1, entrada de los bloques 2, 3 y 4) |
-| 2 | `bloque2.py`, `Mundial2026_Bloque2.pdf`, `bloque 2 capturas/` | Dashboard con Plotly y Streamlit, presentación y capturas |
+| 2 | `bloque2.py`, `Bloque2_Mateo_Rattazzi_Guillermo_Seisdedos.pdf`, `bloque 2 capturas/` | Dashboard con Plotly y Streamlit, presentación y capturas |
 | 3 | `*.pbix` | Cuadro de mando en Power BI |
 | 4 | `bloque4.py` | Datos vía API (football-data.org y OpenStreetMap) y visualizaciones |
 | 4 | `jugadores_api_WC26.xlsx`, `estadiosWC26.xlsx`, `estadiosWC26_coordenadas.xlsx` | Datos obtenidos de las APIs (resultado del Bloque 4) |
@@ -22,7 +22,7 @@ Todos los Excel generados están incluidos, así que cada bloque se puede ejecut
 
 ## Instalación
 
-Requiere Python 3.12 o superior.
+Requiere Python 3.11 o superior.
 
 ```bash
 pip install -r requirements.txt
