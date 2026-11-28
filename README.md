@@ -94,4 +94,4 @@ Abrir el archivo `.pbix` con Power BI Desktop. Usa los Excel del Bloque 1.
 
 ## Flujo de trabajo con Git
 
-Cada bloque se ha desarrollado en su propia rama (`bloque1`, `bloque2`, `bloque4-api`), con commits de ambos integrantes. Las ramas de cada bloque contienen solo los archivos de ese bloque, y `main` reúne el proyecto completo.
+Cada bloque se ha desarrollado en su propia rama (`bloque1`, `bloque2`, `bloque3`, `bloque4-api`), con commits de ambos integrantes. Las ramas de cada bloque contienen solo los archivos de ese bloque, y `main` reúne el proyecto completo.
