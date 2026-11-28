@@ -17,7 +17,6 @@ Análisis del Mundial 2026 a partir de los datasets de partidos, eventos y jugad
 | 3 | `*.pbix` | Cuadro de mando en Power BI |
 | 4 | `bloque4.py` | Datos vía API (football-data.org y OpenStreetMap) y visualizaciones |
 | 4 | `jugadores_api_WC26.xlsx`, `estadiosWC26.xlsx`, `estadiosWC26_coordenadas.xlsx` | Datos obtenidos de las APIs (resultado del Bloque 4) |
-| – | `PROYECTO COLABORATIVO - v5.pdf` | Enunciado |
 
 Todos los Excel generados están incluidos, así que cada bloque se puede ejecutar por separado.
 
