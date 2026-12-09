@@ -1,16 +1,108 @@
 # BLOQUE 4 - Proyecto Mundial 2026 - Grupo 21
 # Mateo Rattazzi Aranda y Guillermo Seisdedos Rico
 
-# EJERCICIO 2 - Documentacion de football-data.org
-# Usamos /v4/competitions/{codigo}/teams, que devuelve todos los equipos de una
-# competicion con su plantilla: id, nombre, posicion y fecha de nacimiento.
-# El token va en la cabecera X-Auth-Token y el plan gratis permite 10 llamadas
-# por minuto, asi que hacemos una llamada por competicion, 6 en total.
-
-# EJERCICIO 5 - Documentacion de OpenStreetMap
-# La API v0.6 solo permite pedir elementos por su id o por coordenadas, no
-# buscar por nombre. Por eso usamos Nominatim, el buscador de OpenStreetMap,
-# que no necesita clave pero pide un User-Agent y una peticion por segundo.
+# =============================================================================
+# EJERCICIO 2 - Analisis de la documentacion de la API de jugadores
+# =============================================================================
+#
+# Por que football-data.org (Opcion 2) y no api-football.com (Opcion 1)
+# ---------------------------------------------------------------------
+# - api-football limita el plan gratis a 100 llamadas AL DIA. Su endpoint
+#   /players?league=...&season=... devuelve los jugadores paginados de 20 en 20,
+#   asi que solo para las 5 grandes ligas (unos 3.200 jugadores) harian falta
+#   unas 160 llamadas: mas de un dia de cuota. Su endpoint /players/squads da
+#   la plantilla completa de un equipo, pero con la edad y no con la fecha de
+#   nacimiento, que es lo que necesitamos para el ejercicio 3.
+# - football-data.org limita el plan gratis a 10 llamadas POR MINUTO (sin
+#   limite diario) e incluye las 6 competiciones que necesitamos: el Mundial
+#   (WC) y las 5 grandes ligas (PD, PL, BL1, SA y FL1).
+#
+# Autenticacion y limites
+# -----------------------
+# - URL base: https://api.football-data.org/v4
+# - El token se manda en la cabecera "X-Auth-Token" (lo leemos de token.env,
+#   que no se sube al repositorio).
+# - Cada respuesta incluye las cabeceras "X-Requests-Available-Minute"
+#   (llamadas que quedan en este minuto) y "X-RequestCounter-Reset" (segundos
+#   hasta que se reinicia el contador). Si nos pasamos, la API responde con el
+#   codigo 429. La funcion llamar_api usa esas cabeceras para esperar lo justo.
+#
+# Endpoints que valoramos
+# -----------------------
+# - GET /persons/{id}: datos de un jugador (fecha de nacimiento, equipo
+#   actual...). Descartado: haria falta una llamada por jugador, unas 1.248
+#   solo para el Mundial. A 10 por minuto serian mas de 2 horas.
+# - GET /teams/{id}: un equipo con su plantilla. Descartado: una llamada por
+#   equipo, 48 selecciones + 96 clubes = 144 llamadas (mas de 14 minutos).
+# - GET /competitions/{codigo}/scorers: solo los maximos goleadores, no la
+#   plantilla completa. No sirve.
+# - GET /competitions/{codigo}/teams?season={año}: ELEGIDO. Devuelve TODOS
+#   los equipos de la competicion con su plantilla completa en una sola
+#   llamada. Con 6 llamadas (1 Mundial + 5 ligas) tenemos todos los datos, en
+#   menos de un minuto y sin pasarnos del limite.
+#
+# Estructura de la respuesta de /competitions/{codigo}/teams
+# ----------------------------------------------------------
+#   {
+#     "count": 48,
+#     "competition": {"id", "name", "code", ...},
+#     "season": {"id", "startDate", "endDate", ...},
+#     "teams": [
+#       {
+#         "id", "name", "shortName", "tla", "venue", ...,
+#         "squad": [
+#           {"id", "name", "position", "dateOfBirth", "nationality"},
+#           ...
+#         ]
+#       },
+#       ...
+#     ]
+#   }
+# - "position" puede ser Goalkeeper, Defence, Midfield u Offence. En algunas
+#   plantillas aparece tambien el entrenador con otra posicion; lo filtramos.
+# - En algun club "squad" puede venir vacio, asi que lo comprobamos.
+# - El "id" de cada jugador es el mismo en todas las competiciones. Gracias a
+#   eso podemos cruzar el Mundial con las ligas por id, sin depender de que
+#   los nombres esten escritos igual.
+# - La temporada 2025/26 de las ligas es season=2025 y el Mundial, season=2026.
+#
+# Ademas guardamos cada respuesta en la carpeta cache/ para no repetir
+# llamadas: al volver a ejecutar el script el gasto es de 0 llamadas.
+#
+# =============================================================================
+# EJERCICIO 5 - Analisis de la documentacion de OpenStreetMap
+# =============================================================================
+#
+# API v0.6 (https://wiki.openstreetmap.org/wiki/API_v0.6)
+# -------------------------------------------------------
+# - No necesita usuario ni clave para leer datos.
+# - Permite pedir elementos por su id (GET /api/0.6/node/{id}, /way/{id}...)
+#   o todo lo que hay dentro de un recuadro de coordenadas
+#   (GET /api/0.6/map?bbox=...). Esta pensada para editar el mapa.
+# - NO permite buscar por nombre. Para encontrar un estadio con ella
+#   tendriamos que saber de antemano su id o sus coordenadas, que es
+#   justo lo que queremos averiguar.
+#
+# Nominatim (https://nominatim.org/release-docs/latest/api/Search/)
+# ----------------------------------------------------------------
+# - Es el buscador oficial de OpenStreetMap y trabaja sobre sus mismos datos.
+#   Es el que usa la propia web de openstreetmap.org en su caja de busqueda.
+# - GET https://nominatim.openstreetmap.org/search?q={texto}&format=json&limit=1
+# - Devuelve una lista JSON con los lugares encontrados, ordenados por
+#   relevancia. Cada uno tiene, entre otros campos:
+#   "lat" y "lon" (como texto), "display_name", "osm_type" y "osm_id"
+#   (el elemento de OpenStreetMap encontrado), "class", "type" y "boundingbox".
+#   Si no encuentra nada devuelve una lista vacia.
+# - Politica de uso: maximo 1 peticion por segundo, un User-Agent que
+#   identifique la aplicacion y no hacer un uso masivo. Por eso ponemos un
+#   User-Agent propio y esperamos 1 segundo despues de cada peticion.
+#
+# Como lo usamos (ejercicio 6)
+# ----------------------------
+# En nuestros datos el estadio aparece como "Mexico City Stadium (Estadio
+# Azteca)": el nombre FIFA y, entre parentesis, el nombre real, que es el que
+# aparece en OpenStreetMap. Buscamos primero "nombre real, ciudad", luego solo
+# el nombre real y, si no encuentra nada, el texto completo.
 
 import json
 import os
@@ -102,6 +194,36 @@ def llamar_api(codigo, temporada, token):
     return datos
 
 
+def extraer_ligas(token, ids_mundial):
+    # Ejercicio 4: extraemos todos los jugadores de las 5 grandes ligas y
+    # marcamos cuales han jugado el Mundial. 
+    jugadores_ligas = []
+    for codigo in GRANDES_LIGAS:
+        datos = llamar_api(codigo, TEMPORADA_LIGAS, token)
+        for equipo in datos["teams"]:
+            if equipo.get("squad") is None:
+                continue
+            for jugador in equipo["squad"]:
+                jugadores_ligas.append({
+                    "id_jugador": jugador["id"],
+                    "nombre_jugador": jugador["name"],
+                    "liga": GRANDES_LIGAS[codigo],
+                    "equipo": equipo["name"],
+                    "posicion": POSICIONES.get(jugador["position"], jugador["position"]),
+                    "nacionalidad": jugador.get("nationality"),
+                    "jugo_mundial": "Sí" if jugador["id"] in ids_mundial else "No",
+                })
+    jugadores_ligas = pd.DataFrame(jugadores_ligas)
+
+    for liga in GRANDES_LIGAS.values():
+        de_la_liga = jugadores_ligas[jugadores_ligas["liga"] == liga]
+        print(liga, ":", len(de_la_liga), "jugadores,", (de_la_liga["jugo_mundial"] == "Sí").sum(), "en el Mundial")
+
+    jugadores_ligas.to_excel("jugadores_ligas_api.xlsx", index=False)
+    print("Guardado jugadores_ligas_api.xlsx")
+    return jugadores_ligas
+
+
 def extraer_jugadores(token):
     # Ejercicio 3: con las plantillas del Mundial tenemos todos los jugadores
     # que lo han disputado y su fecha de nacimiento
@@ -122,22 +244,10 @@ def extraer_jugadores(token):
     jugadores = pd.DataFrame(jugadores)
     print("Mundial:", len(jugadores), "jugadores de", len(mundial["teams"]), "selecciones")
 
-    # Ejercicio 4: jugadores de las 5 grandes ligas. Como el id de cada jugador
-    # es el mismo en todas las competiciones, con el id sabemos que jugadores
-    # del Mundial juegan en cada liga
-    liga_de_cada_jugador = {}
-    equipo_de_cada_jugador = {}
-    for codigo in GRANDES_LIGAS:
-        datos = llamar_api(codigo, TEMPORADA_LIGAS, token)
-        total = 0
-        for equipo in datos["teams"]:
-            if equipo.get("squad") is None:
-                continue
-            for jugador in equipo["squad"]:
-                liga_de_cada_jugador[jugador["id"]] = GRANDES_LIGAS[codigo]
-                equipo_de_cada_jugador[jugador["id"]] = equipo["name"]
-                total += 1
-        print(GRANDES_LIGAS[codigo], ":", total, "jugadores")
+    # Ejercicio 4: jugadores de las 5 grandes ligas. Con el id sabemos que jugadores del Mundial juegan en cada liga
+    jugadores_ligas = extraer_ligas(token, set(jugadores["id_jugador"]))
+    liga_de_cada_jugador = dict(zip(jugadores_ligas["id_jugador"], jugadores_ligas["liga"]))
+    equipo_de_cada_jugador = dict(zip(jugadores_ligas["id_jugador"], jugadores_ligas["equipo"]))
 
     ligas = []
     equipos = []
@@ -233,6 +343,13 @@ if len(sys.argv) > 1 and sys.argv[1] == "extraer":
     crear_excel_estadios()
     coordenadas_estadios("estadiosWC26.xlsx")
     print("Listo, para ver los graficos: streamlit run bloque4.py")
+    sys.exit()
+
+# Solo los jugadores de las 5 grandes ligas (5 llamadas), usando los jugadores del Mundial que ya tenemos en jugadores_api_WC26.xlsx
+if len(sys.argv) > 1 and sys.argv[1] == "ligas":
+    token = leer_token()
+    ids_mundial = set(pd.read_excel("jugadores_api_WC26.xlsx")["id_jugador"])
+    extraer_ligas(token, ids_mundial)
     sys.exit()
 
 if len(sys.argv) > 2 and sys.argv[1] == "estadios":
@@ -345,6 +462,39 @@ with pestana2:
     en_grandes_ligas = jugadores[jugadores["liga_jugador"] != "Otras ligas"]
     porcentaje_total = round(len(en_grandes_ligas) / len(jugadores) * 100, 1)
     st.write(f"Jugadores del Mundial que juegan en las 5 grandes ligas: {len(en_grandes_ligas)} de {len(jugadores)}, un {porcentaje_total} %")
+
+    # Todos los jugadores de cada liga y cuantos de ellos han jugado el Mundial
+    st.subheader("Jugadores de cada liga que han jugado el Mundial")
+    if not os.path.exists("jugadores_ligas_api.xlsx"):
+        st.info("Falta jugadores_ligas_api.xlsx, hay que ejecutar: python bloque4.py ligas")
+    else:
+        jugadores_ligas = pd.read_excel("jugadores_ligas_api.xlsx")
+        resumen_ligas = jugadores_ligas.groupby("liga").agg(
+            jugadores_liga=("id_jugador", "count"),
+            jugaron_mundial=("jugo_mundial", lambda s: (s == "Sí").sum())
+        ).reset_index()
+        resumen_ligas["porcentaje"] = round(resumen_ligas["jugaron_mundial"] / resumen_ligas["jugadores_liga"] * 100, 1)
+        resumen_ligas = resumen_ligas.sort_values("porcentaje", ascending=False)
+
+        st.write(f"En total hemos extraído {len(jugadores_ligas)} jugadores de las 5 grandes ligas, "
+                 f"de los que {(jugadores_ligas['jugo_mundial'] == 'Sí').sum()} han jugado el Mundial.")
+
+        fig = px.bar(resumen_ligas, x="liga", y=["jugadores_liga", "jugaron_mundial"], barmode="group",
+                     labels={"liga": "Liga", "value": "Jugadores", "variable": ""},
+                     title="Jugadores de cada liga y cuántos han jugado el Mundial 2026")
+        fig.for_each_trace(lambda t: t.update(name={"jugadores_liga": "Jugadores en la liga",
+                                                     "jugaron_mundial": "Han jugado el Mundial"}[t.name]))
+        st.plotly_chart(fig)
+        st.dataframe(resumen_ligas.rename(columns={"liga": "Liga", "jugadores_liga": "Jugadores en la liga",
+                                                   "jugaron_mundial": "Han jugado el Mundial",
+                                                   "porcentaje": "% que ha jugado el Mundial"}),
+                     hide_index=True)
+
+        with st.expander("Ver todos los jugadores de las 5 grandes ligas"):
+            liga_elegida = st.selectbox("Liga", list(GRANDES_LIGAS.values()))
+            st.dataframe(jugadores_ligas[jugadores_ligas["liga"] == liga_elegida]
+                         .drop(columns="id_jugador").sort_values(["equipo", "nombre_jugador"]),
+                         hide_index=True)
 
     por_liga = en_grandes_ligas["liga_jugador"].value_counts().reset_index()
     por_liga.columns = ["liga", "jugadores"]
