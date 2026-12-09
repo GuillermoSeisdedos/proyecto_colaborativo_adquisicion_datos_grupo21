@@ -1,23 +1,41 @@
+"""
+BLOQUE 2 - Análisis visual del Mundial 2026 con Plotly y Streamlit.
+Proyecto Colaborativo de Adquisición y Visualización de Datos - Grupo 21
+Mateo Rattazzi Aranda y Guillermo Seisdedos Rico
+
+Ejecución:
+    streamlit run bloque2.py
+
+Lee los tres Excel generados en el Bloque 1 y muestra los 8 ejercicios en tres
+pestañas:
+    - Análisis 1. Ventanas de partidos: ejercicios 1, 2 y 3.
+    - Análisis 2. Rendimiento de jugadores clave: ejercicios 4, 5 y 6.
+    - Análisis 3. Impacto arbitral: ejercicios 7 y 8.
+Las conclusiones de cada análisis están en la presentación
+Bloque2_Mateo_Rattazzi_Guillermo_Seisdedos.pdf.
+"""
+
+from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-# Cargamos los resultados del bloque 1
-partidos = pd.read_excel("partidosWC26.xlsx")
-eventos = pd.read_excel("eventosWC26.xlsx")
-jugadores = pd.read_excel("jugadoresWC2026.xlsx")
+# =============================================================================
+# CARGA Y PREPARACIÓN DE LOS DATOS
+# =============================================================================
 
-# Unificamos los dos nombres que aparecen para el mismo evento
-eventos["tipo_evento"] = eventos["tipo_evento"].replace({"Review VAR": "VAR Review"})
-
-# Eliminamos espacios sobrantes en los nombres de las rondas
-partidos["ronda"] = partidos["ronda"].str.strip()
+# Rutas relativas a la carpeta del script (funciona desde cualquier carpeta)
+CARPETA = Path(__file__).resolve().parent
+partidos = pd.read_excel(CARPETA / "partidosWC26.xlsx")
+eventos = pd.read_excel(CARPETA / "eventosWC26.xlsx")
+jugadores = pd.read_excel(CARPETA / "jugadoresWC2026.xlsx")
 
 # Creamos un nombre para identificar cada partido
 partidos["partido"] = (partidos["seleccion_local"] + " - " + partidos["seleccion_visitante"] + " (" + partidos["index_partido"].astype(str) + ")")
 
 # Añadimos a cada evento la información de su partido
-eventos_partidos = eventos.merge(partidos[["index_partido", "partido", "ronda","seleccion_local", "seleccion_visitante", "arbitro_partido"]], on="index_partido", how="left")
+eventos_partidos = eventos.merge(partidos[["index_partido", "partido", "ronda", "prorroga", "seleccion_local", "seleccion_visitante", "arbitro_partido"]], on="index_partido", how="left")
 
 # Opciones que reutilizaremos en los selectores
 selecciones = jugadores["seleccion_nacional"].drop_duplicates().tolist()
@@ -41,7 +59,11 @@ pestana1, pestana2, pestana3 = st.tabs([
     "Impacto arbitral"
 ])
 
-# 1. Eventos de un partido
+# =============================================================================
+# ANÁLISIS 1 - VENTANAS DE PARTIDOS
+# =============================================================================
+
+# Ejercicio 1. Eventos de un partido
 with pestana1:
     st.header("1. Eventos de un partido")
 
@@ -123,7 +145,7 @@ with pestana1:
     st.plotly_chart(figura)
 
 
-    # 2. Mapa de calor de eventos
+    # Ejercicio 2. Mapa de calor de eventos
     st.header("2. ¿En qué momentos ocurren más eventos?")
 
     # Selectores
@@ -164,15 +186,20 @@ with pestana1:
         ].copy()
 
 
-    # Creamos intervalos de 15 minutos
+    # Creamos intervalos de 15 minutos. Lo que pasa después del minuto 90 se
+    # separa en dos columnas para poder responder a "¿y las prórrogas?":
+    # - En los partidos sin prórroga es tiempo de descuento ("90+").
+    # - En los 9 partidos con prórroga se cuenta como prórroga (91-120). El
+    #   dataset no distingue el descuento de la segunda parte de la prórroga, así
+    #   que en esos partidos todo lo posterior al 90 se considera prórroga.
     intervalos = [
-        "0-15", "15-30", "30-45", "45-60",
-        "60-75", "75-90", "90-105", "105-120"
+        "0-15", "15-30", "30-45", "45-60", "60-75", "75-90",
+        "90+ (descuento)", "Prórroga 90-105", "Prórroga 105-120"
     ]
 
     datos_calor["intervalo"] = ""
 
-    for inicio in range(0, 120, 15):
+    for inicio in range(0, 90, 15):
         fin = inicio + 15
 
         if inicio == 0:
@@ -184,6 +211,12 @@ with pestana1:
             )
 
         datos_calor.loc[mascara, "intervalo"] = f"{inicio}-{fin}"
+
+    despues_90 = datos_calor["minuto_evento"] > 90
+    con_prorroga = datos_calor["prorroga"] == "SI"
+    datos_calor.loc[despues_90 & ~con_prorroga, "intervalo"] = "90+ (descuento)"
+    datos_calor.loc[despues_90 & con_prorroga & (datos_calor["minuto_evento"] <= 105), "intervalo"] = "Prórroga 90-105"
+    datos_calor.loc[despues_90 & con_prorroga & (datos_calor["minuto_evento"] > 105), "intervalo"] = "Prórroga 105-120"
 
     # Contamos los eventos de cada tipo en cada intervalo
     resumen = datos_calor.groupby(
@@ -220,8 +253,29 @@ with pestana1:
 
         st.plotly_chart(figura)
 
+        # Para comparar partes de distinta duración y con distinto número de
+        # partidos, calculamos eventos por partido y por cada 15 minutos
+        partidos_filtrados = partidos if ronda_elegida == "Todas" else partidos[partidos["ronda"] == ronda_elegida]
+        n_partidos = len(partidos_filtrados)
+        n_prorrogas = (partidos_filtrados["prorroga"] == "SI").sum()
+        partes = pd.DataFrame({
+            "Parte": ["Primera parte (0-45)", "Segunda parte (46-90)", "Descuento (90+)", "Prórroga (91-120)"],
+            "Eventos": [
+                datos_calor["minuto_evento"].le(45).sum(),
+                datos_calor["minuto_evento"].between(46, 90).sum(),
+                (despues_90 & ~con_prorroga).sum(),
+                (despues_90 & con_prorroga).sum(),
+            ],
+            "Partidos": [n_partidos, n_partidos, n_partidos - n_prorrogas, n_prorrogas],
+            "Minutos": [45, 45, None, 30],
+        })
+        partes["Eventos por partido"] = (partes["Eventos"] / partes["Partidos"]).round(2)
+        partes["Eventos por partido cada 15 min"] = (partes["Eventos por partido"] / partes["Minutos"] * 15).round(2)
+        st.write("Comparación entre partes del partido:")
+        st.dataframe(partes.drop(columns="Minutos"), hide_index=True)
 
-    # 3. Gráfico circular de eventos a favor y en contra
+
+    # Ejercicio 3. Gráfico circular de eventos a favor y en contra
 
     st.header("3. Eventos a favor y en contra")
 
@@ -331,12 +385,16 @@ with pestana1:
         st.write(resumen)
 
 
-# Análisis 2 - Rendimiento de jugadores clave
+# =============================================================================
+# ANÁLISIS 2 - RENDIMIENTO DE JUGADORES CLAVE
+# =============================================================================
+
 with pestana2:
-    # Gráfico de dispersión "Valor mercado" vs "Calificación media"
+    # Ejercicio 4. Gráfico de dispersión "Valor de mercado" vs "Calificación media"
     st.header("4. Valor Mercado vs Calificación Media")
 
-    # Filtramos el dataset para coger jugadores con más o 180 minutos y el valor mercado y la calificación media
+    # Solo jugadores con al menos 180 minutos (dos partidos completos), como
+    # pide el enunciado: con menos minutos la calificación media es poco fiable
     datos_jug = jugadores[jugadores["minutos_jugados"] >= 180].copy()
     datos_jug = datos_jug.dropna(subset=["valor_mercado", "calificacion_media"])
 
@@ -344,13 +402,13 @@ with pestana2:
     criterio = st.selectbox("Filtrar por", ["Sin filtro", "Selección", "Partidos jugados", "Posición"])
 
     if criterio == "Selección":
-        seleleccion = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
-        datos_jug = datos_jug[datos_jug["seleccion_nacional"] == seleleccion]
+        seleccion_disp = st.selectbox("Selección", sorted(datos_jug["seleccion_nacional"].unique()))
+        datos_jug = datos_jug[datos_jug["seleccion_nacional"] == seleccion_disp]
 
     elif criterio == "Partidos jugados":
-        partdos_minimos, partdos_maximos = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
-        if partdos_minimos < partdos_maximos:
-            rango = st.slider("Partidos jugados", partdos_minimos, partdos_maximos, (partdos_minimos, partdos_maximos))
+        partidos_minimos, partidos_maximos = int(datos_jug["partidos_jugados"].min()), int(datos_jug["partidos_jugados"].max())
+        if partidos_minimos < partidos_maximos:
+            rango = st.slider("Partidos jugados", partidos_minimos, partidos_maximos, (partidos_minimos, partidos_maximos))
             datos_jug = datos_jug[datos_jug["partidos_jugados"].between(*rango)]
 
     elif criterio == "Posición":
@@ -367,9 +425,11 @@ with pestana2:
             color="posicion",
             hover_data=["nombre_jugador", "seleccion_nacional", "partidos_jugados", "minutos_jugados"],
             title="Valor de mercado vs. calificación media",
-            labels={"valor_mercado": "Valor de mercado (€)",
+            labels={"valor_mercado": "Valor de mercado (M€, escala logarítmica)",
                     "calificacion_media": "Calificación media"},
         )
+        # Escala logarítmica: el valor va de menos de 1 M€ a 200 M€ y en escala
+        # lineal casi todos los jugadores quedarían amontonados a la izquierda
         fig.update_xaxes(type="log")
         st.plotly_chart(fig)
 
@@ -377,12 +437,10 @@ with pestana2:
         st.write(f"Correlación (Pearson): {correlacion:.2f}")
 
 
-    # Punto 5
-    # Primero vamos a prepar los datos y crear los dfs necesarios
-
-    # Contamos los eventos de cada jugador 
-    # Creamos un df llamado metricas para que tenga todo lo necesario, sin tener que editar el df de jugadores directamente
-    
+    # Ejercicio 5. Métricas por minuto y top 15
+    # Usamos una copia (metricas) para no modificar el DataFrame jugadores. Se
+    # exige el mismo mínimo de 180 minutos: con pocos minutos una métrica por
+    # minuto se dispara (un gol en 10 minutos daría 0,1 goles/minuto).
     metricas = jugadores[jugadores["minutos_jugados"] >= 180].copy()
 
     es_portero = metricas["posicion"] == "GK"
@@ -404,7 +462,12 @@ with pestana2:
             return serie * 0
         return (serie - serie.min()) / rango
 
-    # Para la métrica agregada vamos a distinguir entre porteros y jugadores de campo para que sea más justo
+    # Métrica agregada: cada métrica se normaliza entre 0 y 1 y se pondera.
+    # Porteros y jugadores de campo se calculan por separado porque se valoran
+    # por cosas distintas. En los de campo pesa más lo ofensivo (goles 40 %,
+    # asistencias 30 %, goles+asistencias 20 %) y las tarjetas restan (10 %).
+    # En los porteros lo principal es encajar pocos goles (80 %) y las tarjetas
+    # restan (20 %).
     campo = metricas[~es_portero] 
     metricas.loc[~es_portero, "metrica_agregada"] = (
         0.40 * normalizar(campo["goles_min"])
@@ -470,7 +533,7 @@ with pestana2:
 
 
 
-    # Punto 6
+    # Ejercicio 6. Gráfico de burbujas minutos / calificación / valor de mercado
     st.header("6. Minutos, calificación media y valor de mercado")
 
     seleccion_b = st.selectbox(
@@ -521,10 +584,12 @@ with pestana2:
 
 
 
-# Analisis 3 - Impacto arbitral
+# =============================================================================
+# ANÁLISIS 3 - IMPACTO ARBITRAL
+# =============================================================================
 
 with pestana3:
-    # 7. Tarjetas por partido y ronda
+    # Ejercicio 7. Tarjetas por partido y ronda
     st.header("7. Distribución de tarjetas por ronda")
 
     # Seleccionamos únicamente los eventos de tarjetas
@@ -599,7 +664,7 @@ with pestana3:
     st.write(resumen_tarjetas.round(2))
 
 
-    # Punto 8 - Índice de intervención arbitral
+    # Ejercicio 8. Índice de Intervención Arbitral
     
     st.header("8. Índice de Intervención Arbitral")
 
@@ -657,7 +722,7 @@ with pestana3:
             labels={"indice": "Índice de intervención arbitral", "arbitro_partido": "Árbitro"},
             title="Índice por partido (puntos) y media por árbitro (rombos rojos)"
         )
-        figura8.update_traces(marker=dict(size=8, opacity=0.7))
+        figura8.update_traces(marker={"size": 8, "opacity": 0.7})
 
         # Un rombo rojo con la media de cada árbitro
         figura_media = px.scatter(
@@ -666,7 +731,7 @@ with pestana3:
             y="arbitro_partido",
             hover_data=["partidos"]
         )
-        figura_media.update_traces(marker=dict(symbol="diamond", size=14, color="red"))
+        figura_media.update_traces(marker={"symbol": "diamond", "size": 14, "color": "red"})
         figura8.add_traces(figura_media.data)
 
         # Altura según el número de árbitros para que se lean bien
