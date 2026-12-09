@@ -10,3 +10,8 @@ __pycache__/
 
 # Caché de respuestas de las APIs
 cache/
+
+# Entornos virtuales
+.venv/
+venv/
+env/
